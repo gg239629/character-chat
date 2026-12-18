@@ -68,22 +68,14 @@ async function submit() {
   <main class="login">
     <div class="login-shell">
       <section class="login-intro" aria-label="平台简介">
-        <span class="login-brand">相伴 <small>多 Agent 陪伴空间</small></span>
+        <span class="login-brand">相伴</span>
         <CompanionPortraits size="large" />
         <h2>每一段日常，<br />都值得被记住。</h2>
-        <p class="muted" style="margin: 0">
-          三位拥有独立个性与记忆的 AI 伙伴，陪你分享生活、商量计划、记住那些重要的小事。
-        </p>
-        <ul class="login-features">
-          <li>一对一私聊，也能和伙伴们一起讨论</li>
-          <li>跨轮对话的长期记忆与个性化相处</li>
-          <li>可按需开启、暂停主动联系</li>
-        </ul>
+        <p class="muted">在日常里，留一个可以自在聊天的地方。</p>
       </section>
 
       <form class="login-card" @submit.prevent="submit">
         <h1>{{ mode === 'login' ? '欢迎回来' : '加入相伴' }}</h1>
-        <p class="muted" style="margin: 0">登录后，回到属于你的陪伴空间。</p>
 
         <nav class="tabs">
           <button type="button" :class="{ active: mode === 'login' }" @click="mode = 'login'" :disabled="busy">

@@ -6,7 +6,7 @@ import IconButton from '../components/IconButton.vue';
 import HomeSettings from '../components/HomeSettings.vue';
 import WorkbenchModules, { type WorkbenchSection } from '../components/WorkbenchModules.vue';
 import CompanionPortraits from '../components/CompanionPortraits.vue';
-import { companionIntroductions, companionScenarios } from '../companions';
+import { companionTopics } from '../companions';
 import { useEvents } from '../events';
 import { api, auth } from '../api';
 import { names, formatChannelTitle, AGENT_ROLES, type AgentRole, type Channel, type Story } from '../types';
@@ -36,7 +36,6 @@ const navItems: Array<{ id: WorkbenchSection; label: string; icon: IconName }> =
   { id: 'agents', label: '我的伙伴', icon: 'agents' },
   { id: 'memory', label: '记忆与偏好', icon: 'database' },
   { id: 'care', label: '主动关怀', icon: 'bell' },
-  { id: 'eval', label: '体验评测', icon: 'chart' },
 ];
 
 const sectionTitles: Record<WorkbenchSection, string> = {
@@ -121,7 +120,7 @@ async function load() {
       notified.set(card.key, stamp);
     }
     initialized = true;
-    document.title = `${totalUnread.value ? `(${totalUnread.value}) ` : ''}相伴 · 多 Agent 陪伴空间`;
+    document.title = `${totalUnread.value ? `(${totalUnread.value}) ` : ''}相伴 · 日常陪伴`;
   } catch (e) {
     status.value = (e as Error).message;
   } finally {
@@ -161,12 +160,6 @@ onMounted(() => {
   timer = setInterval(load, 30000);
   document.addEventListener('visibilitychange', load);
   window.addEventListener('storage', syncNotification);
-  const now = new Date();
-  const key = 'chat-usage-guide:' + auth.scope + ':' + now.toLocaleDateString();
-  if (!localStorage.getItem(key)) {
-    guide.value = true;
-    localStorage.setItem(key, 'shown');
-  }
 });
 
 onUnmounted(() => {
@@ -183,7 +176,7 @@ onUnmounted(() => {
         <span class="rail-logo" aria-hidden="true"><Icon name="chat" :size="21" /></span>
         <div class="rail-brand-text">
           <strong>相伴</strong>
-          <small>多 Agent 陪伴空间</small>
+          <small>日常陪伴</small>
         </div>
       </div>
 
@@ -204,7 +197,7 @@ onUnmounted(() => {
 
       <div class="rail-footer">
         <IconButton icon="settings" label="设置" @click="openSettings('模型')" />
-        <button class="rail-integration" type="button" @click="openSettings('MCP')"><Icon name="connect" :size="16" /> MCP 接入</button>
+        <button class="rail-integration" type="button" @click="guide = true">使用帮助</button>
       </div>
     </aside>
 
@@ -228,11 +221,11 @@ onUnmounted(() => {
       <template v-if="activeSection === 'sessions'">
         <section class="companion-hero" aria-label="欢迎回来">
           <div class="hero-copy">
-            <p class="hero-kicker"><span class="soft-dot" /> 你的 AI 陪伴空间</p>
-            <h1>{{ greeting }}，<br />今天想聊些什么？</h1>
-            <p>和小婉、小研、小柳分享日常，记住重要的小事，也可以让她们一起帮你想办法。</p>
+            <p class="hero-kicker">{{ greeting }}</p>
+            <h1>今天想聊些什么？</h1>
+            <p>和熟悉的伙伴，分享此刻的心情。</p>
             <RouterLink v-if="primaryStory" class="primary hero-action" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: 'group' } }">
-              <Icon name="chat" :size="18" /> 去群聊打个招呼 <Icon name="next" :size="15" />
+              进入群聊 <Icon name="next" :size="15" />
             </RouterLink>
             <small v-else>正在连接你的陪伴空间</small>
           </div>
@@ -242,18 +235,9 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <section class="scenario-section" v-if="primaryStory" aria-label="陪伴场景">
-          <div class="content-heading"><h2>想一起做什么</h2><button class="text-button" type="button" @click="activeSection = 'eval'">更多体验场景 <Icon name="next" :size="14" /></button></div>
-          <div class="scenario-grid">
-            <RouterLink v-for="scenario in companionScenarios.slice(0, 3)" :key="scenario.id" class="scenario-link" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: scenario.channel, scenario: scenario.id } }">
-              <span class="scenario-icon" :class="scenario.id"><Icon :name="scenario.id === 'daily' ? 'chat' : scenario.id === 'plan' ? 'agents' : 'database'" :size="21" /></span>
-              <span><strong>{{ scenario.title }}</strong><small>{{ scenario.dimension }} · {{ names[scenario.channel] }}</small></span>
-              <Icon name="next" :size="16" />
-            </RouterLink>
-          </div>
-        </section>
-
-        <div class="content-heading"><h2>最近聊天 <small v-if="totalUnread" class="unread-count">{{ totalUnread }} 条未读</small></h2><small>{{ cards.length }} 个对话</small></div>
+        <div class="home-content-grid">
+        <section class="recent-section" aria-label="最近聊天">
+        <div class="content-heading"><h2>最近聊天 <small v-if="totalUnread" class="unread-count">{{ totalUnread }} 条未读</small></h2></div>
 
         <div class="toolbar">
           <div class="toolbar-tabs" role="tablist" aria-label="通道筛选">
@@ -298,11 +282,8 @@ onUnmounted(() => {
             <div class="story-copy">
               <div class="story-head">
                 <strong>{{ card.title }}</strong>
-                <span class="badge" :class="card.channel === 'group' ? 'accent' : ''">
-                  {{ card.channel === 'group' ? '多人群聊' : '私密陪伴' }}
-                </span>
               </div>
-              <p>{{ card.activity.preview || (card.channel === 'group' ? '和她们一起聊天、出主意，分享生活中的小事。' : companionIntroductions[card.channel].invitation) }}</p>
+              <p>{{ card.activity.preview || (card.channel === 'group' ? '和大家聊聊天' : '开始一段新的对话') }}</p>
             </div>
 
             <time>
@@ -318,6 +299,19 @@ onUnmounted(() => {
             <span class="chevron" aria-hidden="true">›</span>
           </RouterLink>
         </main>
+        </section>
+        <section class="scenario-section" v-if="primaryStory" aria-label="陪伴场景">
+          <div class="content-heading"><h2>快速开始</h2></div>
+          <div class="scenario-grid">
+            <RouterLink v-for="scenario in companionTopics" :key="scenario.id" class="scenario-link" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: scenario.channel, topic: scenario.id } }">
+              <span class="scenario-icon" :class="scenario.id"><Icon :name="scenario.id === 'daily' ? 'chat' : scenario.id === 'plan' ? 'agents' : 'database'" :size="20" /></span>
+              <span><strong>{{ scenario.title }}</strong><small>{{ names[scenario.channel] }}</small></span>
+              <Icon name="next" :size="16" />
+            </RouterLink>
+          </div>
+          <button class="text-button" type="button" @click="activeSection = 'agents'">认识我的伙伴 <Icon name="next" :size="14" /></button>
+        </section>
+        </div>
       </template>
 
       <WorkbenchModules
@@ -345,7 +339,6 @@ onUnmounted(() => {
           <li>首次使用请在「设置 → 模型」配置并测试文字模型，可选配 Embedding 增强长期回忆。</li>
           <li>可以与三位伙伴群聊，也可以单独私聊，在各自设置中调整人设、关系和回复方式。</li>
           <li>前往「主动关怀」管理伙伴主动联系；设备通知由你单独授权。</li>
-          <li>「体验评测」提供可复现的对话场景和人工记录工具，适合持续观察陪伴体验。</li>
         </ol>
         <footer>
           <button type="button" @click="guide = false">知道了</button>

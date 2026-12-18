@@ -29,6 +29,8 @@ test('MCP authorization and mobile layout',async({page})=>{
 });
 test('Vue registration and login enter an independent account',async({page,context})=>{
  await context.clearCookies();await page.goto('/login');
+ await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible();
+ await page.screenshot({path:'../.test-tmp/companion-login-desktop.png'});
  await page.getByRole('button',{name:'注册',exact:true}).click();
  await page.getByLabel('用户名',{exact:true}).fill('new_browser_user');
  await page.getByLabel('密码',{exact:true}).fill('new-browser-password-123');
@@ -72,7 +74,12 @@ test('companion scenarios open a real channel and manual evidence survives reloa
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   await page.goto('/');
   await closeGuide(page);
-  await page.getByRole('button', { name: '体验评测', exact: true }).click();
+  await expect(page.getByRole('button', { name: '体验评测', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: /记住一件小事/ }).click();
+  await expect(page).toHaveURL(/topic=memory/);
+  await expect(page.getByRole('textbox', { name: '输入消息' })).toHaveValue(/重要的小事/);
+  await expect(page.getByRole('link', { name: '记录体验' })).toHaveCount(0);
+  await page.goto('/?section=eval');
   await page.getByLabel('评测维度').selectOption('memory');
   await page.getByRole('link', { name: '打开真实聊天' }).click();
   await expect(page).toHaveURL(/channel=yan&scenario=memory/);
