@@ -100,7 +100,7 @@ class StorageTests(unittest.TestCase):
             home=client.get('/')
             if (server.STATIC/'web/index.html').exists():
                 self.assertEqual(home.status_code,200)
-                self.assertIn('我的会话',home.text)
+                self.assertIn('相伴 · 多 Agent 陪伴空间',home.text)
             else:
                 self.assertEqual(home.status_code,503)
             response=client.get('/chat')
@@ -182,6 +182,11 @@ class StorageTests(unittest.TestCase):
             info=client.get('/api/info').json()
             self.assertEqual(info['role_avatars']['小婉'],avatar)
             self.assertEqual(info['role_avatars']['小研'],'/static/avatars/yan-v3.png')
+            legacy = client.put('/api/conversation/profile', headers={'X-Chat-Channel': 'yan'},
+                                json={'title': '会话-yan', 'avatar': '/static/avatars/agent-b.svg'})
+            self.assertEqual(legacy.status_code, 200)
+            self.assertEqual(legacy.json()['avatar'], '')
+            self.assertEqual(legacy.json()['display_avatar'], '/static/avatars/yan-v3.png')
             items=client.get('/api/conversations').json()
             self.assertEqual(len(items),1)
             self.assertEqual(items[0]['channels']['wan']['avatar'],avatar)

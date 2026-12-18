@@ -28,7 +28,7 @@ class PlatformTests(unittest.TestCase):
         self.store.mutate('owner','default',lambda data:data.update(marker='keep'))
         upgrade(self.store.engine)
         self.assertEqual(self.store.read('owner','default')['marker'],'keep')
-        with self.store.engine.connect() as conn:self.assertEqual(conn.execute(text('SELECT version_num FROM alembic_version')).scalar(),'0005_images')
+        with self.store.engine.connect() as conn:self.assertEqual(conn.execute(text('SELECT version_num FROM alembic_version')).scalar(),'0007_memory_vectors')
 
     def test_mcp_credentials_are_scoped_revocable_and_digest_only(self):
         created=access.create('owner','test',['read','chat','wan'],daily_limit=1)

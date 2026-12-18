@@ -84,15 +84,15 @@ def _key_evidence(query, archives, recent, budget, *, group, semantic):
                 continue
             seen_keys.add(key)
         candidates.append(event)
+    candidates.extend(recent)
+    from backend.app.memory.retrieval import split_text
+    candidates = [dict(event, text=chunk) for event in candidates
+                  for chunk in (split_text(event['text']) if len(event['text']) > 800 else (event['text'],))]
     ranking_records = [{**event, 'text': ' '.join(filter(None, (
         event['text'], event.get('key'), event.get('evidence'),
     )))} for event in candidates]
     matches = [candidates[index] for coverage, _, index in long_memory.rank(query, ranking_records, semantic=semantic)
                if coverage >= .2]
-    # The recent window slides each turn. Keep it out of the semantic index
-    # while still allowing matching original messages to support the recall.
-    matches.extend(recent[index] for coverage, _, index in long_memory.rank(query, recent, semantic=False)
-                   if coverage >= .2)
     if not matches and re.fullmatch(
         r'(?:你还?记得|还记得)?(?:我们|你|我|上次|之前|以前){0,2}'
         r'(?:说好|约定|答应|承诺)(?:了|过)?(?:我|你)?(?:的事|什么)?[吗么呢？?。]*',
@@ -101,18 +101,32 @@ def _key_evidence(query, archives, recent, budget, *, group, semantic):
         matches = [event for event in candidates if event.get('kind') == 'important_facts'
                    and re.search(r'约定|约好|答应|承诺|说好|改期|取消',
                                  event['text'] + event['key'] + event['evidence'])]
-    priority = {'important_facts': 0, 'long_summaries': 2}
-    matches.sort(key=lambda event: priority.get(event.get('kind'), 1))
+    # Preserve relevance across facts and originals. Follow explicit identifiers
+    # once so a location -> reservation -> date chain can supply both sources.
+    linked = []
+    for event in matches[:2]:
+        linked.append(event)
+        identifiers = re.findall(r'(?<![A-Za-z0-9_-])[A-Za-z][A-Za-z0-9_-]*\d[A-Za-z0-9_-]*(?![A-Za-z0-9_-])', event['text'])[:3]
+        for identity in identifiers:
+            if identity.lower() in query.lower():
+                continue
+            pattern = re.compile(r'(?<![A-Za-z0-9_-])' + re.escape(identity) + r'(?![A-Za-z0-9_-])', re.I)
+            linked.extend(candidate for candidate in candidates
+                          if candidate is not event and pattern.search(candidate['text']))
+    matches = linked + matches[2:]
 
     selected = []
     seen_text = set()
+    seen_sources = set()
     for event in matches:
         size = _event_size(event, group=group)
         identity = (event['channel'], event['text'])
-        if identity in seen_text or size > budget:
+        source = (event['channel'], event.get('id') or event['text'])
+        if identity in seen_text or source in seen_sources or size > budget:
             continue
         selected.append(event)
         seen_text.add(identity)
+        seen_sources.add(source)
         budget -= size
         if len(selected) == 3:
             break
@@ -133,14 +147,20 @@ def remember(user,world,role,query,group,budget=None,exclude_ids=(),exclude_text
     with Session(store.engine) as db:
         sources={}
         for channel,cid,data in [('group',world,public),(role,private,own)]:
-            rows=list(db.scalars(select(chat_history.Message).where(chat_history.Message.conversation_id==cid)
-                .order_by(chat_history.Message.created_at.desc(),chat_history.Message.id.desc()).limit(100)))
+            statement = select(chat_history.Message).where(chat_history.Message.conversation_id==cid).order_by(
+                chat_history.Message.created_at.desc(), chat_history.Message.id.desc())
+            # Explicit recall searches canonical history beyond the live window.
+            if not recall_budget:
+                statement = statement.limit(100)
+            rows=list(db.scalars(statement))
             events=[{'id':row.id,'text':row.content,'speaker':row.speaker or '用户','time':row.created_at,
                      **provenance(data,cid)} for row in rows]
             from backend.app.memory import memory_autosave
             buffered=memory_autosave.pending(user,cid)
             events += [{'id':item['id'],'text':item['content'],'speaker':item['speaker'] or '用户','time':item['created_at'],**provenance(data,cid)} for item in buffered]
-            events=sorted({event['id']:event for event in events}.values(),key=lambda event:event['time'],reverse=True)[:100]
+            events=sorted({event['id']:event for event in events}.values(),key=lambda event:event['time'],reverse=True)
+            if not recall_budget:
+                events = events[:100]
             # Only the current window can duplicate the explicit current transcript.
             events=[event for event in events if event['id'] not in exclude_ids and not (channel==current_channel and event['text'] in exclude_texts)]
             data=memory_autosave.effective(data,user,cid)

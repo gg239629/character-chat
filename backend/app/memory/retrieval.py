@@ -47,14 +47,17 @@ def build_index(records,cfg):
     user=storage.scope.get()[0]
     engine=storage.get_store().engine
     with _lock:epoch=_epochs.get((engine,user),0)
-    fingerprint=hashlib.sha256((str(cfg.get('base_url',''))+':'+cfg['embedding_model']).encode()).hexdigest()
+    from backend.app.memory.vector_index import cache_identity
 
     class CachedEmbedding(BaseEmbedding):
         _cfg:dict=PrivateAttr()
-        def __init__(self):super().__init__(model_name=cfg['embedding_model'],embed_batch_size=32);self._cfg=cfg
+        def __init__(self):
+            batch_size = 10 if cfg['embedding_model'] in ('text-embedding-v3', 'text-embedding-v4') else 32
+            super().__init__(model_name=cfg['embedding_model'], embed_batch_size=batch_size)
+            self._cfg = cfg
         def _get_text_embedding(self,text):return self._get_text_embeddings([text])[0]
         def _get_text_embeddings(self,texts):
-            identities=[hashlib.sha256((user+':'+fingerprint+':'+text).encode()).hexdigest() for text in texts]
+            identities=[cache_identity(user,cfg,text) for text in texts]
             with Session(storage.get_store().engine) as db:
                 found={row.id:row.vector for row in db.scalars(select(Embedding).where(Embedding.id.in_(identities),Embedding.user_id==user))}
             missing={identity:text for identity,text in zip(identities,texts) if identity not in found}
@@ -68,13 +71,17 @@ def build_index(records,cfg):
                         metric.observe(response)
                 if len(response.data)!=len(missing):raise ValueError('Embedding batch size mismatch')
                 added={identity:item.embedding for identity,item in zip(missing,response.data)}
-                from sqlalchemy.exc import IntegrityError
+                if engine.dialect.name == 'postgresql':
+                    from sqlalchemy.dialects.postgresql import insert
+                else:
+                    from sqlalchemy.dialects.sqlite import insert
                 with Session(storage.get_store().engine) as db:
                     with _lock:current_epoch=_epochs.get((engine,user),0)
                     if current_epoch!=epoch:return [found.get(identity,added.get(identity)) for identity in identities]
-                    for identity,vector in added.items():db.add(Embedding(id=identity,user_id=user,vector=vector,created_at=time.time()))
-                    try:db.commit()
-                    except IntegrityError:db.rollback()
+                    rows = [{'id': identity, 'user_id': user, 'vector': vector, 'created_at': time.time()}
+                            for identity, vector in added.items()]
+                    db.execute(insert(Embedding).values(rows).on_conflict_do_nothing(index_elements=['id']))
+                    db.commit()
                 found.update(added)
             return [found[identity] for identity in identities]
         def _get_query_embedding(self,query):return self._get_text_embedding(query)
@@ -87,9 +94,14 @@ def build_index(records,cfg):
     candidates=range(len(records))
     nodes=[]
     for index in candidates:
-        for part,chunk in enumerate(split_text(str(records[index].get('text',''))[:2100])):
+        for part,chunk in enumerate(split_text(str(records[index].get('text','')))):
             nodes.append(TextNode(id_=f'{index}:{part}',text=chunk,metadata={'candidate':index},excluded_embed_metadata_keys=['candidate']))
-    return VectorStoreIndex(nodes,embed_model=CachedEmbedding(),show_progress=False) if nodes else None
+    if not nodes:
+        return None
+    if engine.dialect.name == 'postgresql':
+        from backend.app.memory.vector_index import PostgresIndex
+        return PostgresIndex(nodes, CachedEmbedding(), cfg)
+    return VectorStoreIndex(nodes,embed_model=CachedEmbedding(),show_progress=False)
 
 
 @lru_cache(maxsize=256)
@@ -111,7 +123,7 @@ _executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='memory-index')
 
 def index_key(records,cfg):
     engine=storage.get_store().engine
-    digest=hashlib.sha256(json.dumps([str(r.get('text',''))[:2100] for r in records],ensure_ascii=False).encode()).hexdigest()
+    digest=hashlib.sha256(json.dumps([str(r.get('text','')) for r in records],ensure_ascii=False).encode()).hexdigest()
     return (engine,*storage.scope.get(),cfg.get('base_url',''),cfg['embedding_model'],digest)
 
 
@@ -124,7 +136,7 @@ class IndexEntry:
 
 
 def prepare_index(key,records,cfg):
-    fingerprints=tuple(hashlib.sha256(str(r.get('text',''))[:2100].encode()).hexdigest() for r in records)
+    fingerprints=tuple(hashlib.sha256(str(r.get('text','')).encode()).hexdigest() for r in records)
     with _lock:
         epoch=_epochs.get(key[:2],0)
         parents=[entry for old,entry in _indexes.items() if old[:-1]==key[:-1] and
@@ -139,7 +151,7 @@ def prepare_index(key,records,cfg):
                 from llama_index.core.schema import TextNode
                 nodes=[]
                 for index in range(len(parent.fingerprints),len(records)):
-                    for part,chunk in enumerate(split_text(str(records[index].get('text',''))[:2100])):
+                    for part,chunk in enumerate(split_text(str(records[index].get('text','')))):
                         nodes.append(TextNode(id_=f'{index}:{part}',text=chunk,metadata={'candidate':index},excluded_embed_metadata_keys=['candidate']))
                 parent.key=key
                 parent.index.insert_nodes(nodes)
@@ -178,6 +190,28 @@ def wait_pending():
         except Exception:pass
 
 
+def queue_index(records, cfg):
+    key = index_key(records, cfg)
+    with _lock:
+        if key in _indexes or key in _pending or len(_pending) >= 8:
+            return
+        context = copy_context()
+        task = _executor.submit(context.run, prepare_index, key,
+                                [dict(record) for record in records], dict(cfg))
+        _pending[key] = task
+        def completed(_):
+            with _lock:
+                _pending.pop(key, None)
+        task.add_done_callback(completed)
+
+
+def warm_originals(records):
+    cfg = embedding_config()
+    if not cfg or os.getenv('RUN_MAINTENANCE_WORKER', 'true').lower() in ('false', '0', 'no'):
+        return
+    queue_index([{'text': record['content']} for record in records], cfg)
+
+
 def hybrid_rank(query,records,lexical,cfg):
     if not query:return lexical
     key=index_key(records,cfg)
@@ -185,13 +219,7 @@ def hybrid_rank(query,records,lexical,cfg):
         entry=_indexes.get(key)
         if key in _failures and _failures[key]>time.monotonic():return lexical
         if entry is None and os.getenv('RUN_MAINTENANCE_WORKER','true').lower() not in ('false','0','no'):
-            if key not in _pending and len(_pending)<8:
-                context=copy_context()
-                task=_executor.submit(context.run,prepare_index,key,[dict(r) for r in records],dict(cfg))
-                _pending[key]=task
-                def completed(_):
-                    with _lock:_pending.pop(key,None)
-                task.add_done_callback(completed)
+            queue_index(records, cfg)
             return lexical
     if entry is None:entry=prepare_index(key,records,cfg)
     if entry is None or entry.index is None:return lexical
@@ -200,10 +228,12 @@ def hybrid_rank(query,records,lexical,cfg):
         if entry.key!=key:return lexical
         matches=entry.index.as_retriever(similarity_top_k=12).retrieve(query[:1500])
     finally:entry.lock.release()
+    minimum_similarity = float(cfg.get('embedding_min_similarity',
+        .55 if cfg['embedding_model'] == 'text-embedding-v3' else .72))
     semantic=[]
     for match in matches:
         candidate=match.node.metadata['candidate']
-        if (match.score or 0)>=.72 and candidate not in semantic:semantic.append(candidate)
+        if (match.score or 0)>=minimum_similarity and candidate not in semantic:semantic.append(candidate)
     scores={};coverage={i:c for c,_,i in lexical}
     for ranking in ([i for _,_,i in lexical],semantic):
         for position,candidate in enumerate(ranking):scores[candidate]=scores.get(candidate,0)+1/(60+position)

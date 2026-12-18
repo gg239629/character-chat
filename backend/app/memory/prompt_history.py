@@ -216,6 +216,8 @@ def prepare(user, world, role, group, messages, prefix, cfg):
                 return True
 
             if store.mutate(user, role_id, save):
+                from backend.app.memory import retrieval
+                retrieval.warm_originals(history[:rotate])
                 summaries = updated['summaries']
                 history = history[rotate:]
     return [*prefix, *_summary_messages(summaries)], history, current, count, limit
