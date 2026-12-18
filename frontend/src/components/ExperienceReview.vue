@@ -6,7 +6,6 @@ import { companionScenarios } from '../companions';
 import { names } from '../types';
 
 const props = defineProps<{ worldId: string; hasStory: boolean; initialScenario: string }>();
-defineEmits<{ openUsage: [] }>();
 
 const ratings = [
   { value: 3, title: '3 · 有效帮助', description: '满足预期，有明确帮助或自然的陪伴体验。' },
@@ -135,14 +134,5 @@ function exportRecords() {
       </details>
     </article>
 
-    <article class="surface-card engineering-benchmarks">
-      <div class="card-top"><h3>已有工程基准</h3><button type="button" @click="$emit('openUsage')">查看实际模型用量</button></div>
-      <p class="muted">仓库中合成数据基准的历史结果。陪伴体验仍需通过上面的人工场景复测。</p>
-      <div class="kpi-grid">
-        <div class="kpi-card"><small>混合记忆 Recall@3</small><strong>98.6%</strong><span>合成标注 69/70</span></div>
-        <div class="kpi-card"><small>权限负例越权召回</small><strong>0/10</strong><span>同一合成基准</span></div>
-        <div class="kpi-card"><small>20 轮前缀缓存命中率</small><strong>82.0%</strong><span>DeepSeek 合成重放</span></div>
-      </div>
-    </article>
   </section>
 </template>

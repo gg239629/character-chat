@@ -100,7 +100,7 @@ class StorageTests(unittest.TestCase):
             home=client.get('/')
             if (server.STATIC/'web/index.html').exists():
                 self.assertEqual(home.status_code,200)
-                self.assertIn('相伴 · 多 Agent 陪伴空间',home.text)
+                self.assertIn('相伴 · 日常陪伴',home.text)
             else:
                 self.assertEqual(home.status_code,503)
             response=client.get('/chat')

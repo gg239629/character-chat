@@ -115,9 +115,9 @@ printf 'Local registration invite: %s\n' "$REGISTRATION_INVITE_CODE"
 1. Open [http://127.0.0.1:8788](http://127.0.0.1:8788), register with the printed invite code, and sign in.
 2. Open **Settings → Model → Text**, configure your endpoint, model name, and API key, test, and save.
 3. Open the group chat or a companion's direct chat on the home page. Customize personas and relationships from the companion page.
-4. Manage proactive contact, access memory settings, or use the experience review scenarios to collect manual evaluation evidence.
+4. Manage proactive contact and memory settings from the home page. For structured evaluation, see the dedicated [experience review guide](docs/guides/EXPERIENCE_EVALUATION.md).
 
-The original character profiles and relationship backgrounds are included. For an independent demonstration, use an isolated test account or database and review the default files in `prompt/` and `memory/` as well as each companion's persona settings. Use fictional or redacted evaluation evidence.
+Default character profiles and conversation rules are stored in `prompt/` and `memory/` and can be customized per deployment. Conversations and memory are isolated by account in the database.
 
 ## Deployment and Documentation
 

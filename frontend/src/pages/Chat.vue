@@ -9,7 +9,7 @@ import VoiceMessage from '../components/VoiceMessage.vue';
 import ChatSettings from '../components/ChatSettings.vue';
 import ContextInspector from '../components/ContextInspector.vue';
 import CompanionPortraits from '../components/CompanionPortraits.vue';
-import { companionScenarios } from '../companions';
+import { companionScenarios, companionTopics } from '../companions';
 import { messageVoice, voiceTranscript } from '../voices';
 import { messageImage, visibleMessageText, type ImageJob } from '../images';
 import { useEvents } from '../events';
@@ -42,7 +42,7 @@ const settingsTabs = ['模型', ...(scope.channel === 'group' ? ['群聊'] : ['�
 const settingsTab = ref(settingsTabs.includes(requestedTab) ? requestedTab : '模型');
 const settings = ref(settingsTabs.includes(requestedTab));
 const visibleKey = 'account:' + auth.scope + ':status:' + scope.world + ':' + scope.channel;
-const inspector = ref(window.innerWidth >= 1180 && localStorage.getItem(visibleKey) !== 'false');
+const inspector = ref(window.innerWidth >= 1180 && localStorage.getItem(visibleKey) === 'true');
 const wideChat = window.matchMedia('(min-width: 1025px)');
 const chat = ref<HTMLElement>();
 const sending = ref(0);
@@ -57,6 +57,7 @@ const groupAvatars = computed(() => Object.fromEntries(AGENT_ROLES.map((role) =>
 const profileAvatar = computed(() => profile.value.display_avatar || profile.value.avatar || (scope.channel === 'group' ? '' : avatars.value[names[scope.channel]] || companionPortraits[scope.channel]));
 const draftKey = 'chat-draft:' + auth.scope + ':' + location.pathname + location.search;
 const selectedScenario = companionScenarios.find((item) => item.id === route.query.scenario && item.channel === scope.channel);
+const selectedTopic = companionTopics.find((item) => item.id === route.query.topic && item.channel === scope.channel);
 
 const quickPrompts: Record<Channel, string[]> = {
   group: [
@@ -412,7 +413,7 @@ useEvents(() => {
 
 let pollTimer: ReturnType<typeof setInterval>;
 onMounted(() => {
-  input.value = sessionStorage.getItem(draftKey) || selectedScenario?.prompt || '';
+  input.value = sessionStorage.getItem(draftKey) || selectedScenario?.prompt || selectedTopic?.prompt || '';
   sessionStorage.removeItem(draftKey);
   window.addEventListener('auth-expired', expire);
   wideChat.addEventListener('change', resizeInspector);
@@ -487,8 +488,8 @@ onUnmounted(() => {
             <p class="muted">
               {{
                 scope.channel === 'group'
-                  ? '在这里，三位伙伴可以自然地接话、交流各自的想法，也可以陪你一起商量生活中的事情。'
-                  : '这是你和这位伙伴的私人对话。聊聊今天的心情、喜欢的事，或让她记住对你重要的小事。'
+                  ? '聊聊日常，或一起商量接下来的计划。'
+                  : '从分享一件小事开始。'
               }}
             </p>
             <div class="welcome-prompts">

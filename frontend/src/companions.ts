@@ -6,6 +6,12 @@ export const companionIntroductions: Record<AgentRole, { caption: string; invita
   liu: { caption: '想法与计划', invitation: '和小柳梳理烦恼、讨论安排，或者听听她的看法。' },
 };
 
+export const companionTopics: { id: string; title: string; channel: Channel; prompt: string }[] = [
+  { id: 'daily', title: '聊聊今天', channel: 'wan', prompt: '今天过得有点累，想和你聊聊天。' },
+  { id: 'plan', title: '一起做个计划', channel: 'group', prompt: '周末想出去走走，大家有什么建议？' },
+  { id: 'memory', title: '记住一件小事', channel: 'yan', prompt: '我有一件对我很重要的小事，想告诉你。' },
+];
+
 export interface CompanionScenario {
   id: string;
   title: string;
