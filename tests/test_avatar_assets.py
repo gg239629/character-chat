@@ -10,4 +10,6 @@ class AvatarTests(unittest.TestCase):
             self.assertTrue((root/path.lstrip('/')).is_file())
             self.assertEqual(avatar_assets.display(role),path)
             self.assertEqual(avatar_assets.display(role,'data:image/png;base64,custom'),'data:image/png;base64,custom')
+            self.assertEqual(avatar_assets.display(role, avatar_assets.LEGACY_DEFAULTS[role]), path)
+            self.assertIn(avatar_assets.LEGACY_DEFAULTS[role], avatar_assets.APPROVED)
         self.assertEqual(avatar_assets.display('group'),'')

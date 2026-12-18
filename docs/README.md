@@ -1,4 +1,4 @@
-# Character Chat 文档
+# 相伴 · Multi-Agent 智能陪伴系统文档
 
 首次使用见[项目首页与启动步骤](../README.md#本地启动)。
 
@@ -6,18 +6,20 @@
 
 | 主题 | 文档 |
 | --- | --- |
+| 产品体验 | [陪伴系统用户手册](guides/COMPANION_GUIDE.md) · [用户体验评测与 Rubric](guides/EXPERIENCE_EVALUATION.md) |
 | 账号 | [登录与邀请注册](guides/ACCOUNTS.md) |
-| 聊天 | [角色、群聊与私聊](guides/CHAT_CHANNELS.md) · [主动消息与通知](guides/ACTIVE_MESSAGES.md) · [主页设置](guides/HOME_SETTINGS.md) |
-| 扩展 | [聊天生图](guides/IMAGES.md) · [MCP 接入](guides/MCP.md) |
+| 会话通道 | [群组与私聊通道](guides/CHAT_CHANNELS.md) · [主动消息与通知](guides/ACTIVE_MESSAGES.md) · [主页设置](guides/HOME_SETTINGS.md) |
+| 扩展与集成 | [多模态图片生成](guides/IMAGES.md) · [MCP 接入](guides/MCP.md) |
 | 部署 | [数据库与持久化](guides/DATABASE.md) |
 
-## 架构与设计
+## 架构、设计与评测
 
 | 主题 | 文档 |
 | --- | --- |
 | 项目架构 | [目录、运行方式与测试](design/ARCHITECTURE.md) · [核心流程](design/CORE_OPTIMIZATION.md) |
-| 聊天与记忆 | [异步聊天](design/ASYNC_CHAT.md) · [角色记忆与群聊调度](design/MEMORY_AGENTS_PLAN.md) · [角色私下联系规划](design/PEER_CHAT_PLAN.md) |
-| 状态与效率 | [现实时间与行动](design/REALTIME.md) · [世界状态与事件](design/WORLD_STATE.md) · [模型用量](design/EFFICIENCY.md) |
+| 编排与记忆 | [异步消息链路](design/ASYNC_CHAT.md) · [多角色记忆与调度](design/MEMORY_AGENTS_PLAN.md) · [通道私下协同规划](design/PEER_CHAT_PLAN.md) |
+| 实测基准 | [长对话前缀缓存实测](design/DEEPSEEK_CACHE_BENCHMARK.md) · [混合记忆召回评测](design/MEMORY_RECALL_BENCHMARK.md) · [上下文缓存对照](design/CONTEXT_CACHE_BENCHMARK.md) |
+| 状态与效率 | [实时同步与行动](design/REALTIME.md) · [业务状态与事件](design/WORLD_STATE.md) · [模型用量](design/EFFICIENCY.md) |
 
 ## 维护命令
 

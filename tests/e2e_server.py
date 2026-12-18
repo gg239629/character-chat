@@ -15,6 +15,12 @@ server.load_config=lambda:{'api_key':'fixture','model':'fixture','base_url':'htt
 from backend.app.infrastructure import storage
 from backend.app.accounts import accounts
 storage.initialize();accounts.create_owner('browser_admin','browser-test-password-123')
+# The isolated suite creates a fresh browser context for each test. Keep the real
+# rate limiter enabled but allow enough fixture logins within a single minute.
+allow_attempt = accounts.allow_attempt
+def fixture_allow_attempt(identity, limit=12, period=60):
+    return allow_attempt(identity, max(limit, 100) if identity == 'name:browser_admin' else limit, period)
+accounts.allow_attempt = fixture_allow_attempt
 app=server.app
 
 

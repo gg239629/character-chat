@@ -160,9 +160,11 @@ def conversation_profile():
     data = storage.current_data()
     identity = storage.scope.get()[1]
     from backend.app.characters import avatar_assets
-    return {"id": identity, "title": data.get("title") or ("原有故事" if identity == "default" else "未命名故事"), "avatar": data.get("avatar", ""),
-        "display_avatar":avatar_assets.display(data.get('channel','group'),data.get('avatar','')),
-        "default_avatar":avatar_assets.DEFAULTS.get(data.get('channel','group'),'')}
+    role = data.get('channel', 'group')
+    avatar = avatar_assets.custom_avatar(role, data.get('avatar', ''))
+    return {"id": identity, "title": data.get("title") or ("原有故事" if identity == "default" else "未命名故事"), "avatar": avatar,
+        "display_avatar":avatar_assets.display(role, avatar),
+        "default_avatar":avatar_assets.DEFAULTS.get(role,'')}
 
 @router.put("/api/conversation/profile")
 def update_conversation_profile(body: ConversationProfileIn):
@@ -171,7 +173,7 @@ def update_conversation_profile(body: ConversationProfileIn):
     if not title or len(title) > 60:
         raise HTTPException(422, "会话名称应为 1–60 个字")
     from backend.app.characters import avatar_assets
-    if body.avatar and body.avatar not in avatar_assets.DEFAULTS.values():
+    if body.avatar and body.avatar not in avatar_assets.APPROVED:
         try:
             prefix, encoded = body.avatar.split(",", 1)
             if prefix not in ("data:image/jpeg;base64", "data:image/png;base64", "data:image/webp;base64") or len(encoded) > 400000:
@@ -184,7 +186,7 @@ def update_conversation_profile(body: ConversationProfileIn):
                 raise ValueError()
         except (ValueError, TypeError):
             raise HTTPException(422, "请上传有效的 PNG、JPEG 或 WebP 小尺寸头像")
-    storage.get_store().mutate(*storage.scope.get(), lambda data: data.update(title=title, avatar=body.avatar))
+    storage.get_store().mutate(*storage.scope.get(), lambda data: data.update(title=title, avatar=avatar_assets.custom_avatar(data.get('channel', 'group'), body.avatar)))
     return services.api().conversation_profile()
 
 @router.get("/api/messages")

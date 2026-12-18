@@ -1,4 +1,6 @@
-# 项目结构与运行方式
+# Multi-Agent 陪伴系统架构与运行方式
+
+面向 Personal Agent 和 AI 陪伴交互，Web 端提供独立私聊、多人群聊、角色个性化、长期记忆管理、主动关怀与人工体验评测。产品使用见 [陪伴手册](../guides/COMPANION_GUIDE.md)，人工评测见 [体验评测手册](../guides/EXPERIENCE_EVALUATION.md)。
 
 ## 模块边界
 
@@ -18,7 +20,18 @@
 
 根目录 `server.py` 是旧入口的兼容层，真实入口为 `backend.app.main:app`。管理脚本位于 `scripts/`，使用方式见[维护命令](../README.md#维护命令)。旧模块的对应关系见 `backend/MODULE_MAP.json`。业务模块通过 `core/context.py` 的上下文和 `core/services.py` 的应用服务访问依赖。
 
-API 装配层仍保留部分兼容函数和描述功能。网页统一使用 Vue 构建产物，旧 HTML、设置脚本及其专用测试已移除；未构建时明确返回 503 和构建提示，不回退到过期界面。通知脚本与 Service Worker 仍由新版使用。此次没有更改角色人设。
+API 装配层仍保留部分兼容函数和描述功能。网页统一使用 Vue 构建产物，未构建时明确返回 503 和构建提示。通知脚本与 Service Worker 仍由新版使用。
+
+## 陪伴产品与核心实现映射
+
+| 产品场景 | 主要代码入口 |
+| --- | --- |
+| 群聊与私聊、多轮回复 | `frontend/src/pages/Chat.vue`、`backend/app/runtime/group_coordinator.py`、`backend/app/characters/engine.py` |
+| 人设、关系与角色模型 | `frontend/src/components/ChatSettings.vue`、`backend/app/api/settings.py`、`backend/app/characters/actor_instructions.py` |
+| 长期记忆与权限召回 | `backend/app/memory/role_memory.py`、`retrieval.py`、`prompt_history.py`、`vector_index.py` |
+| 目标讨论和跨窗口联系 | `backend/app/runtime/goal_mode.py`、`role_actions.py`、`backend/app/conversations/peer_chat.py` |
+| 主动关怀与通知 | `backend/app/runtime/initiative_control.py`、`backend/app/runtime/role_actions.py`、`backend/app/conversations/push_notifications.py` |
+| 体验场景与人工记录 | `frontend/src/companions.ts`、`frontend/src/components/ExperienceReview.vue`，通过原聊天路由进入真实会话，评测记录保存在按账号与空间划分的本机浏览器存储中 |
 
 ## 一条消息怎样执行
 
@@ -42,7 +55,11 @@ flowchart LR
 
 默认保留现有词法检索，不增加 Embedding API 调用。主页模型配置中的 Embedding 模型为空时不开启向量检索。
 
-填写后，LlamaIndex 负责切片和向量检索，再与词法排名融合。候选记录必须先经过人物/通道权限过滤，不能通过向量搜索绕开私聊权限。向量及文本摘要指纹保存在数据库，原文继续由原有记录管理；当前没有引入独立向量服务或 pgvector。索引在进程内按获准候选集合建立。
+填写后，LlamaIndex 负责切片，再与词法排名融合。候选记录先经过人物/通道权限过滤。SQLite 使用进程内向量索引；PostgreSQL 使用 pgvector 精确余弦检索，将用户、获准候选 ID 和向量维度条件放在同一查询内。向量缓存继续保留 JSON，新增原生 embedding 列按需投影。原文保存在 chat_messages。
+
+迁移 0007_memory_vectors 在 PostgreSQL 执行 CREATE EXTENSION IF NOT EXISTS vector，因此数据库服务须提供 pgvector，并允许当前迁移账号启用扩展。扩展不可用时应由管理员安装后重启迁移。此版本先采用精确检索以支持不同模型维度，尚未创建 HNSW/IVFFlat 近似索引。
+
+明确历史追问从获准会话的完整消息表读取原文，与归档事实统一按相关性排序，并在前三条证据预算内进行一次编号关联追查。当前规模采用全历史扫描保证覆盖，历史增长后需要测量扫描和首次向量化成本。上下文压缩提交成功后，将退出窗口的原文送入有界后台队列预热向量；任务未入队或索引失败时，后续检索仍可从原文重建，向量不承担唯一原文存储职责。
 
 Embedding 接口使用主页的连接和密钥。首次检索可能为全部获准候选记录建立向量，耗时和费用取决于历史量；批量请求并缓存结果，后续复用。服务不支持 Embedding 或请求失败时退回词法检索，并记录不含正文的错误类别。更换模型后使用新的缓存指纹。重置当前故事会清除该用户的派生向量缓存，其他故事原文不变。
 
@@ -72,6 +89,8 @@ npm run build
 npm test
 npm run test:e2e
 ```
+
+Windows 默认使用 Edge 运行浏览器测试。若本机 Edge 无法启动，可使用已安装的 Chrome 执行 `$env:COMPANION_TEST_BROWSER = 'chrome'` 后运行 `npm run test:e2e`。
 
 浏览器测试使用独立测试数据库和假模型，不访问生产聊天。真实模型验证脚本 `tests/live_platform_check.py` 使用本机有效配置，但在隔离数据库中执行、中性测试人设，不修改真实聊天。
 
