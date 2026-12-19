@@ -30,6 +30,23 @@ class RoleMemoryTests(unittest.TestCase):
     def tearDown(self):
         self.patch.stop();self.store.engine.dispose();self.tmp.cleanup()
 
+    def test_default_profiles_are_role_specific_and_keep_personal_settings(self):
+        for role, name in actors.ROLES.items():
+            with self.subTest(role=role):
+                with actors.role_scope('owner', 'default', role):
+                    storage.write_document('persona', '自定义语气-' + role)
+                with patch.object(server, 'load_config', return_value={'api_key': 'fake', 'model': 'test'}):
+                    _, payload = server.actor_payload(role, [{'role': 'user', 'content': '早上好'}], True)
+                profile, instructions = [item['content'] for item in payload[:2]]
+                self.assertIn('相伴 · 共同约定', profile)
+                self.assertIn('你是' + name, profile)
+                self.assertIn('自定义语气-' + role, instructions)
+                self.assertIn('[[SILENT]]', instructions)
+                for other, other_name in actors.ROLES.items():
+                    if role != other:
+                        self.assertNotIn('你是' + other_name, profile)
+                        self.assertNotIn('自定义语气-' + other, instructions)
+
     def test_permissions_are_filtered_before_weighting_and_budget_is_bounded(self):
         chat_history.bootstrap()
         for i in range(30):chat_history.append('public-'+str(i),0,'assistant','公共讨论植物园兰花'+str(i),'小研')

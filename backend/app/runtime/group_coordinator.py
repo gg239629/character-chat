@@ -5,6 +5,7 @@ import re
 from contextvars import ContextVar
 from pydantic import BaseModel,Field
 from backend.app.characters import actors
+from backend.app.characters.actor_instructions import PUBLIC_PROFILES
 from backend.app.runtime import role_actions
 from backend.app.infrastructure import storage
 from backend.app.infrastructure import model_usage
@@ -74,7 +75,7 @@ def public_cards(user,world):
     cards={}
     for role in actors.ROLES:
         with actors.role_scope(user,world,role):
-            cards[role]=storage.read_document('public_persona',{'wan':'亲近直接，愿意表达自己的看法','yan':'细致敏感，熟悉的话题会认真回应','liu':'独立自然，有想法时接话'}[role])
+            cards[role] = storage.read_document('public_persona', PUBLIC_PROFILES[role])
     return data,cards
 
 

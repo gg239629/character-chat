@@ -76,7 +76,6 @@ class SettingsIn(BaseModel):
     base_voice: str | None = Field(default=None,max_length=200)
     reply_mode:str | None=Field(default=None,pattern=r'^(text|voice)$')
     behavior: role_actions.Behavior | None = None
-    adult_mode: bool | None = None
 
 class HomeModelIn(BaseModel):
     model:str=Field(default='',max_length=200)
@@ -153,7 +152,6 @@ def get_settings():
         "speech_configured":bool(speech.get('model')),
         "goal_mode":bool(services.world().shared_world_data().get('goal_mode',False)) if chat_world.get() and chat_world.get()['channel']=='group' else False,
         "group_mode": storage.read_document('group_mode', 'natural'),
-        "adult_mode": bool(services.api().read_story_flag('adult_mode', False)),
         "purpose": "scene" if not chat_world.get() or chat_world.get()['channel'] == 'group' else "character",
         "inherit_model":not storage.read_document('model_override',False) if model_defaults.read(storage.scope.get()[0]) else not bool(storage.read_document('settings',{})),
     }
@@ -209,8 +207,6 @@ def set_settings(body: SettingsIn):
         storage.write_document('goal_mode',body.goal_mode)
     if body.group_mode is not None:
         storage.write_document('group_mode', body.group_mode)
-    if body.adult_mode is not None:
-        services.api().write_story_flag('adult_mode', bool(body.adult_mode))
     return services.api().get_settings()
 
 @router.post("/api/test")

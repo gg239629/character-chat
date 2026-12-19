@@ -110,3 +110,26 @@ test('companion scenarios open a real channel and manual evidence survives reloa
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: '../.test-tmp/companion-home-mobile.png', fullPage: true });
 });
+
+test('private drafts survive topic links and IME confirmation without sending', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  await page.locator('.story').filter({ hasText: '小婉' }).last().click();
+  const editor = page.getByRole('textbox', { name: '输入消息' });
+  await editor.fill('上周的照片还在吗');
+  await editor.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await expect(editor).toHaveValue('上周的照片还在吗');
+  await page.getByRole('link', { name: '返回主页' }).click();
+  await expect(page.locator('.story .draft-label')).toHaveCount(1);
+  await page.getByLabel('筛选会话').fill('照片还在');
+  await expect(page.locator('.story')).toHaveCount(1);
+  await page.getByRole('link', { name: /聊聊今天/ }).click();
+  await expect(editor).toHaveValue('上周的照片还在吗');
+  await page.reload();
+  await expect(editor).toHaveValue('上周的照片还在吗');
+  await editor.clear();
+  await page.getByRole('link', { name: '返回主页' }).click();
+  await expect(page.locator('.story')).toHaveCount(4);
+  await expect(page.locator('.draft-label')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -87,11 +87,11 @@ class FreshStartTests(unittest.TestCase):
     def test_reject_long_labels_preserve_old_and_remove_static_old_history(self):
         self.assertEqual(scene_labels.label({'地点':'厨房','动作':'煮粥'}),'厨房·煮粥')
         self.assertEqual(scene_labels.label({'地点':'一个很长很长的地点','动作':'和别人说完昨天的事情'},'卧室·起床'),'卧室·起床')
-        profile=('### 2.3 性格底色\n基础人设\n### 2.5 性欲与体质\n体质设定\n'
-            '### 5.2 小研走过的路\n旧秘密\n## 5. 共同记忆\n旧历史\n## 8. 现成开场\n旧开场\n### 4.12 事后\n另一个人设')
+        profile=('### 2.3 性格底色\n基础人设\n### 2.5 兴趣爱好\n兴趣设定\n'
+            '### 5.2 小研走过的路\n旧秘密\n## 5. 共同记忆\n旧历史\n## 8. 现成开场\n旧开场\n### 4.12 相处方式\n另一个人设')
         filtered=scene_labels.fresh_profile(profile)
         self.assertIn('基础人设',filtered);self.assertIn('另一个人设',filtered)
-        self.assertIn('体质设定',filtered)
+        self.assertIn('兴趣设定',filtered)
         self.assertNotIn('旧秘密',filtered);self.assertNotIn('旧历史',filtered);self.assertNotIn('旧开场',filtered)
 
     def test_backup_failure_aborts_and_pre_reset_action_cannot_send(self):

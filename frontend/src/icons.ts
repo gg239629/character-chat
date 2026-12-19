@@ -1,5 +1,8 @@
 // Unified 24px outline SVG icon set. Zero external font or network dependency.
 export const icons = {
+  book: ['M5 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2', 'M4 19a2 2 0 0 1 2-2h13M9 3v7l2.5-2L14 10V3'],
+  calendar: ['M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5'],
+  heart: ['M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z'],
   send: ['M4 4 21 12 4 20l3-8-3-8Z', 'M7 12h14'],
   image: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'm3 16 6-6 5 5 3-3 4 4', 'M16 8h.01'],
   wand: ['m4 17 11-11 4 4L8 21Z', 'm12 9 4 4', 'M5 2v4M3 4h4M20 16v5M17.5 18.5h5'],

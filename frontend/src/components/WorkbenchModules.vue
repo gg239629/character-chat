@@ -54,9 +54,6 @@ watch(() => [props.section, props.worldId, props.stories] as const, async ([sect
 
 <template>
   <section v-if="section === 'agents'" class="module-section">
-    <div class="section-header">
-      <div><h2>我的伙伴</h2><p class="muted">选择一位伙伴，开始聊天。</p></div>
-    </div>
     <div v-if="story" class="card-grid companion-card-grid">
       <article v-for="agent in agents" :key="agent.role" :class="'companion-card ' + agent.role">
         <div class="companion-cover"><img :src="agent.avatar" :alt="agent.title" /></div>
@@ -82,12 +79,9 @@ watch(() => [props.section, props.worldId, props.stories] as const, async ([sect
   </section>
 
   <section v-else-if="section === 'memory'" class="module-section">
-    <div class="section-header">
-      <div><h2>记忆与偏好</h2><p class="muted">管理你的聊天记忆和相处习惯。</p></div>
-    </div>
     <div class="card-grid">
       <article class="surface-card memory-feature">
-        <span class="feature-icon"><Icon name="database" :size="24" /></span>
+        <span class="feature-icon"><Icon name="book" :size="24" /></span>
         <h3>长期回忆</h3><p class="muted">记得聊天中提过的重要小事。</p>
       </article>
       <article class="surface-card memory-feature">
@@ -119,9 +113,6 @@ watch(() => [props.section, props.worldId, props.stories] as const, async ([sect
   </section>
 
   <section v-else-if="section === 'care'" class="module-section">
-    <div class="section-header">
-      <div><h2>主动关怀</h2><p class="muted">按你的生活节奏管理联系。</p></div>
-    </div>
     <article class="surface-card care-control">
       <span class="feature-icon"><Icon name="bell" :size="25" /></span>
       <div>

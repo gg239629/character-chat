@@ -6,7 +6,8 @@ import IconButton from '../components/IconButton.vue';
 import HomeSettings from '../components/HomeSettings.vue';
 import WorkbenchModules, { type WorkbenchSection } from '../components/WorkbenchModules.vue';
 import CompanionPortraits from '../components/CompanionPortraits.vue';
-import { companionTopics } from '../companions';
+import { activityTime, conversationDraft } from '../conversations';
+import { companionIntroductions, companionTopics } from '../companions';
 import { useEvents } from '../events';
 import { api, auth } from '../api';
 import { names, formatChannelTitle, AGENT_ROLES, type AgentRole, type Channel, type Story } from '../types';
@@ -34,8 +35,8 @@ let lastRefresh = 0;
 const navItems: Array<{ id: WorkbenchSection; label: string; icon: IconName }> = [
   { id: 'sessions', label: '陪伴首页', icon: 'chat' },
   { id: 'agents', label: '我的伙伴', icon: 'agents' },
-  { id: 'memory', label: '记忆与偏好', icon: 'database' },
-  { id: 'care', label: '主动关怀', icon: 'bell' },
+  { id: 'memory', label: '记忆与偏好', icon: 'book' },
+  { id: 'care', label: '主动关怀', icon: 'heart' },
 ];
 
 const sectionTitles: Record<WorkbenchSection, string> = {
@@ -61,6 +62,7 @@ const cards = computed(() =>
           channel === 'group'
             ? story.avatar
             : story.channels?.[channel]?.display_avatar || story.channels?.[channel]?.avatar,
+        draft: conversationDraft(auth.scope, story.id, channel).read(),
         activity: story.activity?.[channel] || {},
       })),
     )
@@ -74,7 +76,7 @@ const filteredCards = computed(() => {
     if (channelFilter.value === 'direct' && card.channel === 'group') return false;
     if (!q) return true;
     return (
-      card.title.toLowerCase().includes(q) ||
+      card.title.toLowerCase().includes(q) || card.draft.toLowerCase().includes(q) ||
       (card.activity.preview || '').toLowerCase().includes(q)
     );
   });
@@ -82,8 +84,10 @@ const filteredCards = computed(() => {
 
 const totalUnread = computed(() => cards.value.reduce((n, c) => n + (c.activity.unread || 0), 0));
 const primaryStory = computed(() => stories.value[0]);
+const now = ref(new Date());
+const today = computed(() => now.value.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }));
 const greeting = computed(() => {
-  const hour = new Date().getHours();
+  const hour = now.value.getHours();
   return hour < 6 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
 });
 
@@ -97,6 +101,7 @@ function openSettings(tab = '模型') {
 }
 
 async function load() {
+  now.value = new Date();
   const fallback =
     'Notification' in window &&
     Notification.permission === 'granted' &&
@@ -173,11 +178,8 @@ onUnmounted(() => {
   <div class="home">
     <aside class="rail" aria-label="主导航">
       <div class="rail-brand">
-        <span class="rail-logo" aria-hidden="true"><Icon name="chat" :size="21" /></span>
-        <div class="rail-brand-text">
-          <strong>相伴</strong>
-          <small>日常陪伴</small>
-        </div>
+        <img :src="'/web/xiangban.svg'" alt="" width="38" height="38" />
+        <strong>相伴</strong>
       </div>
 
       <nav class="rail-nav">
@@ -203,6 +205,7 @@ onUnmounted(() => {
 
     <header class="workbench-header">
       <div class="header-title-group">
+        <img class="mobile-brand" :src="'/web/xiangban.svg'" alt="相伴" width="30" height="30" />
         <span>{{ sectionTitles[activeSection] }}</span>
       </div>
       <div>
@@ -220,97 +223,82 @@ onUnmounted(() => {
     <div class="workbench-main">
       <template v-if="activeSection === 'sessions'">
         <section class="companion-hero" aria-label="欢迎回来">
+          <img class="lake" :src="'/web/lake.svg'" alt="" />
           <div class="hero-copy">
-            <p class="hero-kicker">{{ greeting }}</p>
+            <p class="hero-kicker">{{ greeting }} <span>{{ today }}</span></p>
             <h1>今天想聊些什么？</h1>
-            <p>和熟悉的伙伴，分享此刻的心情。</p>
             <RouterLink v-if="primaryStory" class="primary hero-action" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: 'group' } }">
+              <CompanionPortraits :avatars="storyPortraits(primaryStory)" />
               进入群聊 <Icon name="next" :size="15" />
             </RouterLink>
-            <small v-else>正在连接你的陪伴空间</small>
-          </div>
-          <div class="hero-portraits">
-            <CompanionPortraits :avatars="storyPortraits(primaryStory)" size="large" />
-            <span>小婉 · 小研 · 小柳</span>
+            <button v-else-if="!busy" class="hero-action" type="button" @click="load">重新连接</button>
+            <small v-else>正在连接…</small>
           </div>
         </section>
 
         <div class="home-content-grid">
-        <section class="recent-section" aria-label="最近聊天">
-        <div class="content-heading"><h2>最近聊天 <small v-if="totalUnread" class="unread-count">{{ totalUnread }} 条未读</small></h2></div>
-
-        <div class="toolbar">
-          <div class="toolbar-tabs" role="tablist" aria-label="通道筛选">
-            <button type="button" :class="{ active: channelFilter === 'all' }" @click="channelFilter = 'all'">
-              全部
-            </button>
-            <button type="button" :class="{ active: channelFilter === 'group' }" @click="channelFilter = 'group'">
-              群聊
-            </button>
-            <button type="button" :class="{ active: channelFilter === 'direct' }" @click="channelFilter = 'direct'">
-              私聊
-            </button>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
-            <div class="search-box">
-              <Icon name="search" :size="16" />
-              <input v-model="searchQuery" type="search" placeholder="搜索伙伴或消息…" aria-label="筛选会话" />
-            </div>
-          </div>
-        </div>
-
-        <main class="story-list">
-          <p v-if="status" class="feedback" role="status" style="padding: 12px 20px 0">{{ status }}</p>
-          <p v-if="!filteredCards.length" class="muted empty">
-            {{ busy ? '正在同步聊天…' : '没有找到匹配的聊天' }}
-          </p>
-
-          <RouterLink
-            v-for="card in filteredCards"
-            :key="card.key"
-            class="story"
-            :to="{ path: '/chat', query: { conversation: card.story.id, channel: card.channel } }"
-          >
-            <span class="story-avatar" :class="{ 'group-avatar': card.channel === 'group' }">
-              <img v-if="card.avatar" :src="card.avatar" alt="" decoding="async" />
-              <CompanionPortraits v-else-if="card.channel === 'group'" :avatars="storyPortraits(card.story)" />
-              <span v-else>{{ card.title.slice(0, 1) }}</span>
-              <b v-if="card.activity.unread">{{ card.activity.unread > 99 ? '99+' : card.activity.unread }}</b>
-            </span>
-
-            <div class="story-copy">
-              <div class="story-head">
-                <strong>{{ card.title }}</strong>
+          <section class="recent-section" aria-label="最近聊天">
+            <div class="content-heading">
+              <h2>最近聊天 <small v-if="totalUnread" class="unread-count">{{ totalUnread }} 条未读</small></h2>
+              <div class="toolbar-tabs" role="group" aria-label="通道筛选">
+                <button v-for="filter in (['all', 'group', 'direct'] as const)" :key="filter" type="button"
+                  :class="{ active: channelFilter === filter }" :aria-pressed="channelFilter === filter" @click="channelFilter = filter">
+                  {{ { all: '全部', group: '群聊', direct: '私聊' }[filter] }}
+                </button>
               </div>
-              <p>{{ card.activity.preview || (card.channel === 'group' ? '和大家聊聊天' : '开始一段新的对话') }}</p>
             </div>
 
-            <time>
-              {{
-                card.activity.updated_at
-                  ? new Date(card.activity.updated_at * 1000).toLocaleTimeString('zh-CN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })
-                  : ''
-              }}
-            </time>
-            <span class="chevron" aria-hidden="true">›</span>
-          </RouterLink>
-        </main>
-        </section>
-        <section class="scenario-section" v-if="primaryStory" aria-label="陪伴场景">
-          <div class="content-heading"><h2>快速开始</h2></div>
-          <div class="scenario-grid">
-            <RouterLink v-for="scenario in companionTopics" :key="scenario.id" class="scenario-link" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: scenario.channel, topic: scenario.id } }">
-              <span class="scenario-icon" :class="scenario.id"><Icon :name="scenario.id === 'daily' ? 'chat' : scenario.id === 'plan' ? 'agents' : 'database'" :size="20" /></span>
-              <span><strong>{{ scenario.title }}</strong><small>{{ names[scenario.channel] }}</small></span>
-              <Icon name="next" :size="16" />
-            </RouterLink>
-          </div>
-          <button class="text-button" type="button" @click="activeSection = 'agents'">认识我的伙伴 <Icon name="next" :size="14" /></button>
-        </section>
+            <main class="story-list">
+              <div class="search-box">
+                <Icon name="search" :size="17" />
+                <input v-model="searchQuery" type="search" placeholder="搜索伙伴或最近消息" aria-label="筛选会话" @keydown.esc="searchQuery = ''" />
+              </div>
+              <p v-if="status" class="feedback" role="status" style="padding: 12px 20px 0">{{ status }}</p>
+              <p v-if="!filteredCards.length" class="muted empty">
+                {{ busy ? '正在同步聊天…' : '没有找到匹配的聊天' }}
+                <button v-if="!busy && searchQuery" class="text-button" type="button" @click="searchQuery = ''">清除搜索</button>
+              </p>
+
+              <RouterLink
+                v-for="card in filteredCards"
+                :key="card.key"
+                class="story"
+                :to="{ path: '/chat', query: { conversation: card.story.id, channel: card.channel } }"
+              >
+                <span class="story-avatar" :class="{ 'group-avatar': card.channel === 'group' }">
+                  <img v-if="card.avatar" :src="card.avatar" alt="" decoding="async" />
+                  <CompanionPortraits v-else-if="card.channel === 'group'" :avatars="storyPortraits(card.story)" />
+                  <span v-else>{{ card.title.slice(0, 1) }}</span>
+                  <b v-if="card.activity.unread">{{ card.activity.unread > 99 ? '99+' : card.activity.unread }}</b>
+                </span>
+
+                <div class="story-copy">
+                  <div class="story-head">
+                    <strong>{{ card.title }}</strong>
+                  </div>
+                  <p v-if="card.draft"><span class="draft-label">草稿</span>{{ card.draft }}</p>
+                  <p v-else>{{ card.activity.preview || (card.channel === 'group' ? '和三位伙伴一起聊聊' : companionIntroductions[card.channel].caption) }}</p>
+                </div>
+
+                <time v-if="card.activity.updated_at" :datetime="new Date(card.activity.updated_at * 1000).toISOString()">
+                  {{ activityTime(card.activity.updated_at, now) }}
+                </time>
+              </RouterLink>
+            </main>
+          </section>
+          <section class="scenario-section" v-if="primaryStory" aria-label="陪伴场景">
+            <div class="content-heading">
+              <h2>话题灵感</h2>
+              <button class="text-button" type="button" @click="activeSection = 'agents'">认识伙伴 <Icon name="next" :size="14" /></button>
+            </div>
+            <div class="scenario-grid">
+              <RouterLink v-for="scenario in companionTopics" :key="scenario.id" class="scenario-link" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: scenario.channel, topic: scenario.id } }">
+                <span class="scenario-icon" :class="scenario.id"><Icon :name="scenario.id === 'daily' ? 'chat' : scenario.id === 'plan' ? 'calendar' : 'book'" :size="20" /></span>
+                <span><strong>{{ scenario.title }}</strong><small>{{ formatChannelTitle(scenario.channel, primaryStory.channels?.[scenario.channel]?.title) }}</small></span>
+                <Icon name="next" :size="16" />
+              </RouterLink>
+            </div>
+          </section>
         </div>
       </template>
 

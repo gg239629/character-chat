@@ -1,6 +1,6 @@
 # 相伴 · Multi-Agent 智能陪伴系统文档
 
-首次使用见[项目首页与启动步骤](../README.md#本地启动)。
+[本地启动](../README.md#本地启动) · [开发与测试](guides/DEVELOPMENT.md) · [用户手册](guides/COMPANION_GUIDE.md)
 
 ## 使用与部署
 

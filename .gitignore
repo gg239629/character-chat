@@ -29,3 +29,7 @@ static/web/
 /logs/
 hs_err_pid*.log
 replay_pid*.log
+
+# Local copies of character profiles
+memory/*.bak*
+prompt/*.bak*
