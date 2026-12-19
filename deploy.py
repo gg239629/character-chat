@@ -1,9 +1,23 @@
 """Cloud entry point: require a password and read credentials from Secrets."""
 import base64
 import os
+import re
 import secrets
 from server import app
 from backend.app.accounts import accounts
+
+def cache_policy(path, status):
+    # Only the Vite bundle has a content hash. HTML and private data stay fresh.
+    if status in (200, 304):
+        if re.fullmatch(r'/web/assets/[\w.-]+-[\w-]{8,}\.(js|css)', path):
+            return 'public, max-age=31536000, immutable'
+        if path in ('/web/xiangban.svg', '/web/lake.svg') or re.fullmatch(
+                r'/static/avatars/(wan|yan|liu)-v\d+\.(jpg|png)', path):
+            return 'public, max-age=3600'
+        if path in ('/static/notifications.js', '/sw.js'):
+            return 'no-cache'
+    return 'no-store'
+
 
 @app.middleware("http")
 async def require_password(request, call_next):
@@ -14,7 +28,7 @@ async def require_password(request, call_next):
         return await call_next(request)  # MCP validates its own revocable Bearer credential.
     if accounts.enabled():
         response=await call_next(request)
-        response.headers['Cache-Control']='no-store'
+        response.headers['Cache-Control'] = cache_policy(request.url.path, response.status_code)
         return response
     if not os.getenv('APP_PASSWORD'):
         return Response('Configure account login or APP_PASSWORD before opening the site',status_code=503)

@@ -6,7 +6,7 @@ import IconButton from '../components/IconButton.vue';
 import HomeSettings from '../components/HomeSettings.vue';
 import WorkbenchModules, { type WorkbenchSection } from '../components/WorkbenchModules.vue';
 import CompanionPortraits from '../components/CompanionPortraits.vue';
-import { activityTime, conversationDraft } from '../conversations';
+import { activityTime, conversationDraft, lastInbox, rememberInbox } from '../conversations';
 import { companionIntroductions, companionTopics } from '../companions';
 import { useEvents } from '../events';
 import { api, auth } from '../api';
@@ -20,10 +20,13 @@ const activeSection = ref<WorkbenchSection>(initialSections.includes(requestedSe
 const channelFilter = ref<'all' | 'group' | 'direct'>('all');
 const searchQuery = ref('');
 const settingsTab = ref('模型');
-const stories = ref<Story[]>([]);
+const stories = ref<Story[]>(lastInbox(auth.scope));
 const status = ref('');
 const settings = ref(false);
 const busy = ref(false);
+const firstLoad = ref(!stories.value.length);
+let stopped = false;
+let refreshPending = false;
 const guide = ref(false);
 const notifyBusy = ref(false);
 const notifications = ref(false);
@@ -107,11 +110,18 @@ async function load() {
     Notification.permission === 'granted' &&
     localStorage.getItem('companion-notifications-disabled') !== 'true' &&
     localStorage.getItem('companion-web-push') !== 'enabled';
-  if (busy.value || (document.hidden && (!fallback || Date.now() - lastRefresh < 60000))) return;
+  if (stopped || (document.hidden && (!fallback || Date.now() - lastRefresh < 60000))) return;
+  if (busy.value) {
+    refreshPending = true;
+    return;
+  }
   lastRefresh = Date.now();
   busy.value = true;
   try {
-    stories.value = await api<Story[]>('/api/conversations');
+    const snapshot = await api<Story[]>('/api/conversations');
+    if (stopped) return;
+    rememberInbox(auth.scope, snapshot);
+    stories.value = snapshot;
     status.value = '';
     for (const card of cards.value) {
       const stamp = card.activity.incoming_at || 0;
@@ -130,6 +140,11 @@ async function load() {
     status.value = (e as Error).message;
   } finally {
     busy.value = false;
+    firstLoad.value = false;
+    if (refreshPending) {
+      refreshPending = false;
+      load();
+    }
   }
 }
 
@@ -168,6 +183,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopped = true;
   clearInterval(timer);
   document.removeEventListener('visibilitychange', load);
   window.removeEventListener('storage', syncNotification);
@@ -231,8 +247,10 @@ onUnmounted(() => {
               <CompanionPortraits :avatars="storyPortraits(primaryStory)" />
               进入群聊 <Icon name="next" :size="15" />
             </RouterLink>
-            <button v-else-if="!busy" class="hero-action" type="button" @click="load">重新连接</button>
-            <small v-else>正在连接…</small>
+            <button v-else class="primary hero-action" type="button" :disabled="firstLoad || busy" @click="load">
+              <CompanionPortraits />
+              {{ firstLoad || busy ? '进入群聊' : '重新连接' }} <Icon name="next" :size="15" />
+            </button>
           </div>
         </section>
 
@@ -254,7 +272,13 @@ onUnmounted(() => {
                 <input v-model="searchQuery" type="search" placeholder="搜索伙伴或最近消息" aria-label="筛选会话" @keydown.esc="searchQuery = ''" />
               </div>
               <p v-if="status" class="feedback" role="status" style="padding: 12px 20px 0">{{ status }}</p>
-              <p v-if="!filteredCards.length" class="muted empty">
+              <div v-if="firstLoad" role="status" aria-label="正在同步聊天">
+                <div v-for="row in 4" :key="row" class="story-placeholder" aria-hidden="true">
+                  <span class="story-avatar"></span>
+                  <span class="placeholder-copy"></span>
+                </div>
+              </div>
+              <p v-else-if="!filteredCards.length" class="muted empty">
                 {{ busy ? '正在同步聊天…' : '没有找到匹配的聊天' }}
                 <button v-if="!busy && searchQuery" class="text-button" type="button" @click="searchQuery = ''">清除搜索</button>
               </p>
@@ -286,17 +310,19 @@ onUnmounted(() => {
               </RouterLink>
             </main>
           </section>
-          <section class="scenario-section" v-if="primaryStory" aria-label="陪伴场景">
+          <section class="scenario-section" aria-label="陪伴场景">
             <div class="content-heading">
               <h2>话题灵感</h2>
               <button class="text-button" type="button" @click="activeSection = 'agents'">认识伙伴 <Icon name="next" :size="14" /></button>
             </div>
             <div class="scenario-grid">
-              <RouterLink v-for="scenario in companionTopics" :key="scenario.id" class="scenario-link" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: scenario.channel, topic: scenario.id } }">
+              <component v-for="scenario in companionTopics" :key="scenario.id"
+                :is="primaryStory ? 'RouterLink' : 'span'" class="scenario-link"
+                :to="primaryStory ? { path: '/chat', query: { conversation: primaryStory.id, channel: scenario.channel, topic: scenario.id } } : undefined">
                 <span class="scenario-icon" :class="scenario.id"><Icon :name="scenario.id === 'daily' ? 'chat' : scenario.id === 'plan' ? 'heart' : 'book'" :size="20" /></span>
-                <span><strong>{{ scenario.title }}</strong><small>{{ formatChannelTitle(scenario.channel, primaryStory.channels?.[scenario.channel]?.title) }}</small></span>
+                <span><strong>{{ scenario.title }}</strong><small>{{ formatChannelTitle(scenario.channel, primaryStory?.channels?.[scenario.channel]?.title) }}</small></span>
                 <Icon name="next" :size="16" />
-              </RouterLink>
+              </component>
             </div>
           </section>
         </div>

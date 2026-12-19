@@ -155,7 +155,8 @@ class ConversationProfileIn(BaseModel):
     avatar: str = ""
 
 @router.get("/api/conversation/profile")
-def conversation_profile():
+def conversation_profile(include_avatars: bool = False):
+    from backend.app.characters.engine import role_avatars
     data = storage.current_data()
     identity = storage.scope.get()[1]
     from backend.app.characters import avatar_assets
@@ -163,7 +164,8 @@ def conversation_profile():
     avatar = avatar_assets.custom_avatar(role, data.get('avatar', ''))
     return {"id": identity, "title": data.get("title") or ("原有故事" if identity == "default" else "未命名故事"), "avatar": avatar,
         "display_avatar":avatar_assets.display(role, avatar),
-        "default_avatar":avatar_assets.DEFAULTS.get(role,'')}
+        "default_avatar":avatar_assets.DEFAULTS.get(role,''),
+        **({"role_avatars": role_avatars()} if include_avatars else {})}
 
 @router.put("/api/conversation/profile")
 def update_conversation_profile(body: ConversationProfileIn):

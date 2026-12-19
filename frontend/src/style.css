@@ -1339,6 +1339,7 @@ a.icon-button {
   white-space: nowrap;
 }
 
+.composer-status:empty { display: none; }
 .composer-status .icon-button {
   width: 32px;
   height: 32px;
@@ -2029,7 +2030,18 @@ a.icon-button {
 .search-box { display: flex; align-items: center; gap: 10px; margin: 12px 16px 4px; padding: 0 13px; border-radius: 10px; color: var(--muted); background: var(--bg-canvas); }
 .search-box input { min-width: 0; min-height: 38px; outline: none; border: 0; padding: 0; background: transparent; font-size: 13px; }
 .search-box:focus-within { outline: 2px solid var(--accent); }
-.story { min-height: 76px; padding: 13px 20px; border: 0; }
+.story, .story-placeholder { min-height: 76px; padding: 13px 20px; border: 0; }
+.story-placeholder { display: flex; align-items: center; gap: 16px; }
+.story-placeholder .story-avatar, .placeholder-copy, .placeholder-copy::after {
+  background: #eaf0ec;
+}
+.placeholder-copy { display: block; width: 64px; height: 12px; border-radius: 5px; margin-bottom: 20px; }
+.placeholder-copy::after {
+  display: block; content: ''; width: min(39vw, 198px); height: 10px;
+  border-radius: 5px; transform: translateY(22px); opacity: .72;
+}
+.hero-action:disabled { opacity: 1; cursor: progress; border: 0; }
+
 .story:focus-visible, .scenario-link:focus-visible { outline-offset: -3px; }
 .story + .story::before { position: absolute; content: ""; inset: 0 20px auto 84px; border-top: 1px solid var(--line); }
 .story-avatar, .message-avatar, .chat-title > img, .welcome-avatar { border-radius: 50%; }
@@ -2125,7 +2137,7 @@ a.icon-button {
   .companion-hero h1 { font-size: clamp(20px, 5.5vw, 26px); }
   .hero-kicker { margin-bottom: 7px; gap: 9px; font-size: 13px; }
   .hero-kicker span { font-size: 11px; padding-left: 9px; }
-  .hero-action { font-size: 13px; margin-top: 20px; padding: 8px 13px; gap: 6px; }
+  .hero-action { min-height: 0; font-size: 13px; margin-top: 20px; padding: 8px 13px; gap: 6px; }
   .hero-action .companion-portraits img { width: 21px; height: 21px; }
   .content-heading h2 { font-size: 16px; gap: 5px; }
   .toolbar-tabs button { font-size: 12px; padding: 5px 9px; }
@@ -2143,6 +2155,6 @@ a.icon-button {
   .rail { padding-bottom: calc(4px + env(safe-area-inset-bottom)); height: calc(64px + env(safe-area-inset-bottom)); }
   .home { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .companion-cover { min-height: 150px; }
-  .story { min-height: 65px; padding: 9px 12px; }
+  .story, .story-placeholder { min-height: 65px; padding: 9px 12px; }
   .login { padding: 18px; }
 }

@@ -1,4 +1,20 @@
-import type { Channel } from './types';
+import type { Channel, Story } from './types';
+
+// Only the current tab keeps its last inbox while moving between routes.
+let inbox: { account: string; stories: Story[] } | undefined;
+
+export function lastInbox(account: string): Story[] {
+  return inbox?.account === account ? inbox.stories : [];
+}
+
+export function rememberInbox(account: string, stories: Story[]) {
+  inbox = { account, stories };
+}
+
+export function forgetInbox() {
+  inbox = undefined;
+}
+
 
 const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 

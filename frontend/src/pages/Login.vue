@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRoute } from 'vue-router';
-import { api, auth, json } from '../api';
+import { useRoute, useRouter } from 'vue-router';
+import { api, auth, bootstrap, json } from '../api';
 
 const route = useRoute();
+const router = useRouter();
 const mode = ref<'login' | 'register'>('login');
 const username = ref('');
 const password = ref('');
@@ -49,7 +50,8 @@ async function submit() {
       localStorage.removeItem('companion-web-push');
       localStorage.setItem('chat-account-changed', String(Date.now()));
       const url = new URL(String(route.query.next || '/'), location.origin);
-      location.assign(
+      await bootstrap(true);
+      await router.replace(
         url.origin === location.origin && ['/', '/chat'].includes(url.pathname)
           ? url.pathname + url.search
           : '/',
