@@ -2,7 +2,6 @@
 import { ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, auth, json } from '../api';
-import CompanionPortraits from '../components/CompanionPortraits.vue';
 
 const route = useRoute();
 const mode = ref<'login' | 'register'>('login');
@@ -68,24 +67,22 @@ async function submit() {
   <main class="login">
     <div class="login-shell">
       <section class="login-intro" aria-label="平台简介">
-        <span class="login-brand">相伴</span>
-        <CompanionPortraits size="large" />
+        <img class="lake" :src="'/web/lake.svg'" alt="" />
+        <span class="login-brand"><img :src="'/web/xiangban.svg'" alt="" width="38" height="38" />相伴</span>
         <h2>每一段日常，<br />都值得被记住。</h2>
-        <p class="muted">在日常里，留一个可以自在聊天的地方。</p>
       </section>
 
       <form class="login-card" @submit.prevent="submit">
         <h1>{{ mode === 'login' ? '欢迎回来' : '加入相伴' }}</h1>
 
-        <nav class="tabs">
-          <button type="button" :class="{ active: mode === 'login' }" @click="mode = 'login'" :disabled="busy">
+        <nav v-if="auth.registration_mode !== 'closed'" class="tabs" aria-label="账号操作">
+          <button type="button" :class="{ active: mode === 'login' }" @click="mode = 'login'; status = ''" :disabled="busy">
             登录
           </button>
           <button
-            v-if="auth.registration_mode !== 'closed'"
             type="button"
             :class="{ active: mode === 'register' }"
-            @click="mode = 'register'"
+            @click="mode = 'register'; status = ''"
             :disabled="busy"
           >
             注册
@@ -96,6 +93,7 @@ async function submit() {
           用户名
           <input
             v-model.trim="username"
+            placeholder="请输入用户名"
             autocomplete="username"
             required
             minlength="3"
@@ -109,6 +107,7 @@ async function submit() {
           <input
             id="loginPassword"
             v-model="password"
+            :placeholder="mode === 'login' ? '请输入密码' : '至少 10 个字符'"
             :type="show ? 'text' : 'password'"
             :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
             :minlength="mode === 'register' ? 10 : 1"
@@ -135,7 +134,7 @@ async function submit() {
           {{ mode === 'login' ? '登录' : '创建账号' }}
         </button>
 
-        <p class="muted" style="margin: 14px 0 0; text-align: center">忘记密码？请联系管理员重置。</p>
+        <p v-if="mode === 'login'" class="muted" style="margin: 14px 0 0; text-align: center">忘记密码？请联系管理员重置。</p>
       </form>
     </div>
   </main>

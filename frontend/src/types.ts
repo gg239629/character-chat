@@ -107,7 +107,6 @@ export interface Settings extends ModelConfig {
   goal_mode: boolean;
   speech_enabled: boolean;
   speech_configured: boolean;
-  adult_mode: boolean;
 }
 
 export interface McpKey {

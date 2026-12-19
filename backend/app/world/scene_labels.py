@@ -82,8 +82,7 @@ def ground_location(messages,name,proposed,old):
     return label(old_place+'·'+action,old)
 
 
-# 共用规则（1.0–1.2 行为与格式、1.4 身高住处、1.6 三人规约）与三人档案各 12 节：
-# Character profile sections
+# Keep numbered trait sections compatible with previous archive formats.
 TRAIT_SECTIONS={'1.0','1.1','1.2','1.4','1.6','1.7'}|{f'{role}.{part}' for role in (2,3,4) for part in range(1,13)}
 
 

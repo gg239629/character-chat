@@ -1,86 +1,24 @@
-# Xiangban · Multi-Agent AI Companion
+# Xiangban · Multi-agent chat
 
-[简体中文](README.md) · **English**
+[简体中文](README.md) · [Local setup](#local-setup) · [Architecture](#architecture) · [Experiments](#experiments)
 
-A full-stack **Personal Agent / AI companionship system** built for ongoing conversations and personalized interactions with three independent companions: Xiaowan, Xiaoyan, and Xiaoliu. Users can chat privately, share messages in a group, discuss daily tasks, and experience long-term memory and agent-initiated contact.
+Xiangban is a self-hosted chat app with three companions. Talk through your day with Xiaowan, explore a new hobby with Xiaoyan, or plan a weekend with Xiaoliu. Bring the same question to the group and each companion can build on the previous reply or stay silent.
 
-LangGraph orchestration, permission-first hybrid memory retrieval, prefix-cache-friendly context assembly, and durable message delivery support the companion experience. A manual review workspace lets users run real chat scenarios, apply a three-level rubric, capture positive and negative cases with evidence, and export their records. Web and external MCP clients share the same service layer.
+![Xiangban conversation list with sample messages](docs/screenshots/home.png)
 
-[Architecture](#architecture) · [Benchmarks](#benchmarks) · [Local Setup](#local-setup) · [Deployment & Docs](#deployment-and-documentation)
+<details>
+<summary>Mobile home and group chat with sample messages</summary>
 
-## Companion Experience
+<p align="center">
+  <img src="docs/screenshots/home-mobile.png" width="260" alt="相伴手机首页">
+  <img src="docs/screenshots/group-mobile.png" width="260" alt="伙伴群聊">
+</p>
 
-| Area | Features |
-| --- | --- |
-| Multi-turn conversations | Three independent direct chats and a shared group. Each companion can participate or stay silent based on context. |
-| Task assistance | Optional group goal mode for collaborative planning, and actual delegated messages between channels. Completion of external tasks requires corresponding evidence. |
-| Long-term memory | Scoped retrieval of historical messages and archived facts, fact updates, linked identifiers, and recent memory export. |
-| Personalization | Per-companion persona, relationship background, public profile, avatar, model and text/voice reply settings. |
-| Proactive contact | Companion decisions based on prior conversations and activity, with an initiative switch and separate device notification permission. |
-| Multimodal interaction | Persisted asynchronous image and voice generation when the relevant models are configured. |
-| Experience review | Six guided scenarios covering conversation, task assistance, memory, preferences, proactive service and privacy, plus manual ratings, evidence, reasoning and local JSON export. |
+</details>
 
-## Architecture
+Use a direct chat to share preferences or update a plan. Group goal mode helps the conversation converge on a decision. You can pause proactive contact separately from browser notifications. Voice, image generation and vector search are optional.
 
-```mermaid
-flowchart TB
-    subgraph Entry["Access & Permission Layer"]
-        Web["Vue 3 · Group & Direct Channels"] --> HTTP["FastAPI · Account Session & Channel Auth"]
-        Client["External MCP Clients"] --> MCP["MCP · Scoped Credentials & Request/Token Quotas"]
-        HTTP --> Service["CharacterService · Unified Multi-Agent Service"]
-        MCP --> Service
-    end
-
-    subgraph Runtime["Durable Orchestration & Turn-by-Turn Routing"]
-        Service --> Inbox["Transactional Message & Reply Task Queue"]
-        Inbox --> Graph["LangGraph StateGraph · Lightweight State & Execution"]
-        Graph --> Route{"Channel"}
-        Route -->|"Direct chat"| Actor["Single-Agent Generation"]
-        Route -->|"Group chat"| Group["Public Coordinator Subgraph · Dynamic Speaker Nomination"]
-        Group --> Actor
-        Actor --> Context["4-Layer Context Assembly · Prefix-Cache Friendly"]
-        Context --> Model["OpenAI-Compatible API · Per-Agent Model Routing"]
-        Model --> Delivery["Idempotent Persistence · Lease & Receipts"]
-        Delivery -.->|"Re-evaluate next speaker from latest persisted reply"| Group
-    end
-
-    subgraph State["Permission-First Memory, State & Maintenance"]
-        ACL["4-Level Permission Pre-Filtering<br/>User / Story / Channel / Actor"] --> Recall["BM25 + Optional Vector Hybrid Retrieval<br/>(SQLite / pgvector) + ID-Linked Follow-up"]
-        Recall --> Context
-        World["Active Scene State · Confirmed Events & Visibility"] --> Context
-        Delivery --> Worker["Background Maintenance · Frozen Summaries / Archiving / Vector Warmup"]
-        Worker --> World
-        Worker --> ACL
-        DB[("SQLite / PostgreSQL (pgvector)")] --- Inbox
-        DB --- Delivery
-        DB --- World
-        DB --- ACL
-        Checkpoint[("LangGraph Checkpointer")] --- Graph
-    end
-
-    Delivery --> Events["SSE Refresh Signals · Incremental Sync"]
-    Events --> Web
-```
-
-## Core Capabilities
-
-| Module | Implementation |
-| --- | --- |
-| **4-Layer Context & Prefix Caching** | Organizes prompts into `Static Rules & Core Profile + Frozen Summaries + Append-Only History + Trailing Dynamic Evidence`, applies token-budget whole-turn compaction with dynamic deduplication, and tracks provider-reported `prompt_cache_hit_tokens` & hit rates. |
-| **Permission-First Hybrid Retrieval** | Applies strict four-level pre-filtering (`User / Story / Channel / Actor`) before hybrid BM25 + LlamaIndex vector ranking (`SQLite` in-process / `PostgreSQL pgvector`) and ID-linked follow-up lookup, supporting fact superseding and traceability. |
-| **Dynamic Routing & Delivery Reliability** | LangGraph coordinates a public-only router subgraph and independent role agents (`Nominate → Speak or Stay Silent → Persist & Re-enter`) with loop bounds; lightweight graph checkpoints pair with transactional DB idempotency and lease renewal. |
-| **Multimodal Tools & MCP Server** | Tool-driven asynchronous multimodal generation (`generate_image` / `send_voice`) with DB binary persistence and idempotent request IDs; Streamable HTTP MCP Server with credential-scoped workspaces and daily request/token budgets. |
-
-## Benchmarks
-
-The following are previously recorded synthetic engineering benchmarks. Their scripts are provided under `scripts/`. User experience and the quality of actual companion interactions require separate real-model, human evaluation.
-
-| Benchmark | Setup | Result | Report |
-| --- | --- | --- | --- |
-| **Long-Context Prefix Caching** | DeepSeek official API · 20-turn synthetic replay · 24K input budget | **82.0%** overall cache hit rate (**96.9%** on turn 20); **2/2** long-range recall questions accurate | [DEEPSEEK_CACHE_BENCHMARK.md](docs/design/DEEPSEEK_CACHE_BENCHMARK.md) |
-| **Hybrid Memory Recall & ACL** | 80 synthetic queries (distractors, archival, updates, paraphrases, multi-hop IDs, ACL negatives) · `text-embedding-v3` + `pgvector` | **98.6% Recall@3 (69/70)**, **9/10** paraphrase recall, **0/10** unauthorized recalls | [MEMORY_RECALL_BENCHMARK.md](docs/design/MEMORY_RECALL_BENCHMARK.md) |
-
-## Local Setup
+## Local setup
 
 Install Git, Node.js 22 (with npm), and `uv`, and prepare an OpenAI-compatible text model endpoint, model name, and API key.
 
@@ -114,21 +52,26 @@ printf 'Local registration invite: %s\n' "$REGISTRATION_INVITE_CODE"
 
 1. Open [http://127.0.0.1:8788](http://127.0.0.1:8788), register with the printed invite code, and sign in.
 2. Open **Settings → Model → Text**, configure your endpoint, model name, and API key, test, and save.
-3. Open the group chat or a companion's direct chat on the home page. Customize personas and relationships from the companion page.
-4. Manage proactive contact and memory settings from the home page. For structured evaluation, see the dedicated [experience review guide](docs/guides/EXPERIENCE_EVALUATION.md).
+3. Select a companion or enter the group. Topic shortcuts prefill a message for you to edit before sending.
 
-Default character profiles and conversation rules are stored in `prompt/` and `memory/` and can be customized per deployment. Conversations and memory are isolated by account in the database.
+The web interface is in Chinese. [Default profiles](memory/) and [prompt rules](prompt/) are shared across the deployment. Personal settings belong in the corresponding direct chat.
 
-## Deployment and Documentation
+## Architecture
 
-Includes `Dockerfile` and `render.yaml` with automatic Alembic migrations on startup and `/healthz` health checks.
+The Vue 3 and TypeScript client and the MCP server share a FastAPI service. SQLAlchemy and Alembic support SQLite for local use and PostgreSQL with optional pgvector.
 
-| Topic | Documentation |
-| --- | --- |
-| Companion & Evaluation | [Companion user guide (Chinese)](docs/guides/COMPANION_GUIDE.md) · [Experience evaluation rubric (Chinese)](docs/guides/EXPERIENCE_EVALUATION.md) |
-| Architecture & Benchmarks | [Architecture](docs/design/ARCHITECTURE.md) · [DeepSeek Cache Benchmark](docs/design/DEEPSEEK_CACHE_BENCHMARK.md) · [Recall Benchmark](docs/design/MEMORY_RECALL_BENCHMARK.md) · [Efficiency](docs/design/EFFICIENCY.md) |
-| Deployment & Persistence | [Database & Migrations](docs/guides/DATABASE.md) · [Accounts & Invite Registration](docs/guides/ACCOUNTS.md) |
-| Channels & Integrations | [Chat Channels](docs/guides/CHAT_CHANNELS.md) · [MCP Integration](docs/guides/MCP.md) · [Image Generation](docs/guides/IMAGES.md) · [Proactive Messages](docs/guides/ACTIVE_MESSAGES.md) |
-| Full Index | [Documentation & Maintenance Commands](docs/README.md) |
+| Component | Design | Tests |
+| --- | --- | --- |
+| [Group coordinator](backend/app/runtime/group_coordinator.py) | LangGraph nominates speakers one by one using public context. Each delivered reply informs the next choice. | [Turns and silence](tests/test_actors.py) |
+| [Role memory](backend/app/memory/role_memory.py) | Scope candidates by account, space, channel and role before keyword and optional vector ranking. | [Isolation](tests/test_role_memory.py) |
+| [Prompt history](backend/app/memory/prompt_history.py) | Preserve a stable prefix and keep recent turns within the input budget. | [Context selection](tests/test_context_budget.py) |
+| [Inbox](backend/app/conversations/chat_inbox.py) | Persist messages and reply tasks together. Use leases, stable IDs and receipts for retries. | [Delivery](tests/test_delivery_reliability.py) |
 
-Built with Vue 3, TypeScript, Vite, FastAPI, SQLAlchemy 2.0, Alembic, and LangGraph, with SQLite locally and PostgreSQL (`pgvector`) in cloud deployments.
+## Experiments
+
+- [Hybrid retrieval](docs/design/MEMORY_RECALL_BENCHMARK.md) recovered 69 of 70 annotated evidence items in the top three, up from 60 with keyword retrieval alone. The synthetic set was also used for tuning. All ten unanswerable queries still returned weak matches. The experiment did not measure answer accuracy.
+- [Prefix caching](docs/design/DEEPSEEK_CACHE_BENCHMARK.md) reached 71.9% and 82.0% cached actor input tokens in separate 20-turn synthetic replays with 12K and 24K input budgets. The larger budget also increased total input tokens.
+
+## Development and deployment
+
+See the [developer guide](docs/guides/DEVELOPMENT.md), [architecture notes](docs/design/ARCHITECTURE.md), [MCP guide](docs/guides/MCP.md) and [documentation index](docs/README.md) in Chinese. Deploy with the [Dockerfile](Dockerfile) or [Render Blueprint](render.yaml). The health endpoint is `/healthz`.

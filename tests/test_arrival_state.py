@@ -46,7 +46,9 @@ class ArrivalTests(unittest.TestCase):
     def test_model_cannot_keep_driving_after_explicit_completed_arrival(self):
         self.store.mutate('owner','default',lambda d:d.update(scene_state={'小婉':'路上·开车'}))
         model=MagicMock();model.__enter__.return_value=model
-        model.chat.completions.create.return_value=S(choices=[S(message=S(content=json.dumps({'小婉':{'地点':'路上','动作':'开车'}})))])
+        model.chat.completions.create.return_value=S(choices=[S(message=S(content=json.dumps({
+            'events': [{'source_id': 'arrival', 'actor': 'wan', 'evidence': '我们到家啦', 'status': '路上·开车'}]
+        })))])
         with role_actions.window('owner','default','wan'),patch('openai.OpenAI',return_value=model):
-            state=server.update_scene_state([{'role':'user','content':'我们到家啦'}],cfg_override={'api_key':'fake','model':'fake'})
+            state=server.update_scene_state([{'id':'arrival','role':'user','content':'我们到家啦'}],cfg_override={'api_key':'fake','model':'fake'})
             self.assertEqual(state['小婉'],'家门口·刚到家')

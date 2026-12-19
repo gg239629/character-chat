@@ -1,85 +1,28 @@
-# 相伴 · Multi-Agent 智能陪伴系统
+# 相伴 · 多角色陪伴应用
 
-**简体中文** · [English](README.en.md)
+[本地启动](#本地启动) · [使用手册](docs/guides/COMPANION_GUIDE.md) · [核心架构](#核心架构) · [实验记录](#实验记录) · [English](README.en.md)
 
-相伴是一套面向日常交流和长期关系的全栈 **Personal Agent / AI 陪伴系统**。用户可以与小婉、小研、小柳三位拥有独立个性、模型配置与记忆视角的 AI 伙伴私聊，也可以在「大家一起」中让多位 Agent 自然接话、分享想法、协助商量计划。
+相伴是一个可自托管的多 Agent 聊天应用。你可以和小婉聊近况，找小研交换灵感，请小柳帮忙梳理计划，也可以把一个问题带到群里，让三位伙伴接着彼此的话聊下去。
 
-系统以 LangGraph 动态调度、四层上下文、权限优先的混合记忆检索和持久化消息投递为基础，支撑多轮对话、长期记忆、个性化陪伴、任务讨论、主动联系与多模态交流。Web 端还提供体验场景、人工 Rubric 评分、正向 Case / Bad Case 记录和 JSON 导出。外部客户端可通过 MCP 接入统一服务层。
+![相伴桌面端，最近会话、群聊与话题入口](docs/screenshots/home.png)
 
-[使用手册](docs/guides/COMPANION_GUIDE.md) · [体验评测手册](docs/guides/EXPERIENCE_EVALUATION.md) · [核心架构](#核心架构) · [实测基准](#实测基准) · [本地启动](#本地启动)
+<details>
+<summary>查看手机首页与群聊 · 截图中的消息为示例对话</summary>
 
-## 产品功能
+<p align="center">
+  <img src="docs/screenshots/home-mobile.png" width="260" alt="相伴手机首页">
+  <img src="docs/screenshots/group-mobile.png" width="260" alt="伙伴群聊">
+</p>
 
-| 场景 | 产品入口与能力 |
-| --- | --- |
-| 多轮陪伴 | 主页提供三个独立私聊与一个多人群聊。角色结合近期对话、个性与关系背景自然回应，群聊支持发言与静默。 |
-| 任务协助 | 群聊「设置 → 群聊 → 目标模式」围绕用户本轮目标推进讨论；可以明确委托角色在群聊或私聊间传话。目标完成、信息不足或等待结果时结束或暂停。 |
-| 长期记忆 | 角色在权限范围内使用历史原文、归档事实和相关记忆。支持事实变更与编号关联追查；可从「记忆与偏好」进入聊天或导出近期档案。 |
-| 个性化 | 各伙伴的人设、关系背景、公开简介、头像、模型和回复方式均可在对应私聊设置中调整。用户也可在聊天中表达偏好并观察后续适配。 |
-| 主动关怀 | 伙伴根据已建立对话和近期活动考虑主动联系。用户可在主页管理主动消息、独立授权设备通知；后台提供真实投递与重复消息保护。 |
-| 多模态 | 支持图片任务与语音回复，根据配置使用异步生成、持久化结果及文字回退。 |
-| 体验评测工具 | 独立的评测工作页提供六类场景，可依据真实聊天手动记录评分、问题分类、证据和判断理由，记录保存在本机并支持导出。 |
+</details>
 
-## 核心架构
+## 从一次周末安排开始
 
-```mermaid
-flowchart TB
-    subgraph Entry["陪伴交互与权限层"]
-        Web["Vue 3 · 多人陪伴 / 独立私聊"] --> HTTP["FastAPI · 账号会话与通道鉴权"]
-        Client["外部 MCP 客户端 / 工作流"] --> MCP["MCP · 凭据隔离与请求/Token 双配额"]
-        HTTP --> Service["CharacterService · 统一多 Agent 服务"]
-        MCP --> Service
-    end
+> 周六想去植物园走走，别排得太满。
 
-    subgraph Runtime["持久化编排与逐轮动态调度"]
-        Service --> Inbox["消息与待回复任务同事务落库"]
-        Inbox --> Graph["LangGraph StateGraph · 轻量状态校验与执行"]
-        Graph --> Route{"会话通道"}
-        Route -->|"单 Agent 私聊"| Actor["单 Agent 生成"]
-        Route -->|"多 Agent 群组"| Group["公开调度子图 · 逐条提名发言者"]
-        Group --> Actor
-        Actor --> Context["四层上下文装配 · Prefix Caching 友好"]
-        Context --> Model["OpenAI 兼容接口 · 按角色独立路由模型"]
-        Model --> Delivery["固定 ID 幂等落库 · 租约校验与回执"]
-        Delivery -.->|"读到最新真实发言后重判下一位"| Group
-    end
+在群聊里补充「下午再去，上午想睡个懒觉」，看看伙伴如何调整建议。需要一起敲定时间和路线时，可以在群聊设置里开启**目标模式**。
 
-    subgraph State["四级权限记忆、世界状态与后台维护"]
-        ACL["四级权限前置过滤<br/>User / Story / Channel / Actor"] --> Recall["BM25 + 可选向量混合检索（SQLite / pgvector）<br/>+ 编号关联追查"]
-        Recall --> Context
-        World["当前场景状态 · 已确认事件与知情范围"] --> Context
-        Delivery --> Worker["后台维护 · 冻结摘要 / 归档 / 向量预热"]
-        Worker --> World
-        Worker --> ACL
-        DB[("SQLite / PostgreSQL (pgvector)")] --- Inbox
-        DB --- Delivery
-        DB --- World
-        DB --- ACL
-        Checkpoint[("LangGraph Checkpointer")] --- Graph
-    end
-
-    Delivery --> Events["SSE 无正文刷新信号 · 前端增量拉取"]
-    Events --> Web
-```
-
-## 核心能力
-
-| 模块 | 实现要点 |
-| --- | --- |
-| **四层上下文与 Prefix Caching** | 采用「固定规则与核心档案 + 冻结摘要 + 同通道追加历史 + 动态召回证据后置」四层布局，按 Token 预算整轮渐进压缩并去重动态区，维持 KV Cache 前缀稳定，全链路统计供应商返回的 `prompt_cache_hit_tokens` 并输出命中率。 |
-| **权限优先的混合记忆检索** | 严格遵循 `User / Story / Channel / Actor` 四级权限前置过滤，再对全历史原文与归档事实执行 BM25 + 可选 LlamaIndex 向量混合排序（本地 SQLite 进程内索引 / 云端 PostgreSQL `pgvector`）及编号关联追查，支持最新变更覆盖旧事实与来源追溯。 |
-| **逐轮动态调度与可靠投递** | 基于 LangGraph 编排只读公开上下文的调度节点与独立角色 Agent，实现「提名 → 自主发言或静默 → 真实落库 → 后续角色基于最新发言重判」循环，以发言与尝试上限防止空转；外层图仅存轻量标识，业务库以同事务提交、固定 ID 幂等与续租租约保障投递一致性。 |
-| **多模态工具与 MCP 开放** | 以 Function Tool（`generate_image` / `send_voice`）承接异步持久化多模态生成（二进制入库、请求 ID 幂等、失败可重试）；以 Streamable HTTP 封装标准 MCP Server，提供凭据级独立会话空间及每日请求数 / Token 预留结算双重配额。 |
-| **主动服务与目标讨论** | 背景调度根据角色记忆、状态及到期意图决定联系，执行前按目标通道检查重复与回执。群聊支持可选目标模式和真实跨窗口通信。 |
-
-## 实测基准
-
-以下为仓库已有的合成对话与检索基准记录，可通过 `scripts/benchmark_context.py`、`scripts/benchmark_memory_recall.py` 复跑。陪伴体验的自然度、偏好适配、主动服务有效性与实际任务表现需使用真实模型和人工评测场景另行验证。
-
-| 评测维度 | 测试口径 | 实测结果 | 详细报告 |
-| --- | --- | --- | --- |
-| **长对话 Prefix Caching** | DeepSeek 官方 API · 20 轮合成会议对话重放 · 24K 输入预算（单次重放） | 前缀缓存整体命中率 **82.0%**（第 20 轮 **96.9%**），长程取消状态与编号回忆 **2/2** 全中 | [DEEPSEEK_CACHE_BENCHMARK.md](docs/design/DEEPSEEK_CACHE_BENCHMARK.md) |
-| **混合记忆召回 & 权限隔离** | 80 条合成标注查询（干扰事实 / 久远原文 / 变更替代 / 同义改写 / 跨记录关联 / 权限负例）· 百炼 `text-embedding-v3` + `pgvector` | **Recall@3 达 98.6%（69/70）**，同义改写 **9/10**，跨权限负例 **0/10 越权召回** | [MEMORY_RECALL_BENCHMARK.md](docs/design/MEMORY_RECALL_BENCHMARK.md) |
+想单独聊，就点开一位伙伴。你可以告诉她喜欢的称呼、纠正过时的计划，也可以暂停伙伴主动发来的消息。角色有各自的私聊记录，群聊调度只使用公开信息。语音和图片按需配置。
 
 ## 本地启动
 
@@ -115,23 +58,47 @@ printf '本地注册邀请码：%s\n' "$REGISTRATION_INVITE_CODE"
 
 </details>
 
-1. 打开 [http://127.0.0.1:8788](http://127.0.0.1:8788)，首次使用终端显示的邀请码注册并登录。
-2. 进入左下角 **设置 → 模型 → 文字**，填写接口地址、模型名称和 API Key，测试连接并保存（可选填写 Embedding 模型开启混合检索）。
-3. 在陪伴首页打开「大家一起」或任意角色私聊，输入想聊的话题。可在「我的伙伴」调整个性和关系背景。
-4. 「主动关怀」管理主动联系；「记忆与偏好」进入近期记忆管理。独立评测工具见 [体验评测手册](docs/guides/EXPERIENCE_EVALUATION.md)。
+1. 打开 [本地页面](http://127.0.0.1:8788)，使用启动时生成的邀请码注册并登录。
+2. 在 **设置 → 模型 → 文字** 填入接口地址、模型名和密钥，测试连接后保存。向量检索、语音和生图均为可选项。
+3. 选择群聊或私聊。点击首页话题只会预填输入框，确认后再发送。
 
-`prompt/` 和 `memory/` 提供默认角色档案和对话规则，可在独立部署时按使用场景调整。各账号的会话与记忆由数据库隔离。
+[默认角色档案](memory/)和[对话规则](prompt/)由同一部署的用户共用。个人偏好请在私聊设置里填写。请勿把真实聊天、密钥或本地数据库提交到仓库。
 
-## 部署与文档
+## 核心架构
 
-仓库提供 `Dockerfile` 与 Render Blueprint（`render.yaml`），启动时通过 Alembic 自动升级数据库表结构，可通过 `/healthz` 检查健康状态。
+Vue 3 与 TypeScript 提供聊天界面。FastAPI 接收请求，LangGraph 编排回复，SQLAlchemy 和 Alembic 管理存储。本地默认使用 SQLite，也支持 PostgreSQL 与 pgvector。
 
-| 主题 | 文档 |
-| --- | --- |
-| 产品使用 | [陪伴系统使用手册](docs/guides/COMPANION_GUIDE.md) · [体验评测与 Rubric 手册](docs/guides/EXPERIENCE_EVALUATION.md) |
-| 架构与基准 | [项目架构](docs/design/ARCHITECTURE.md) · [DeepSeek 缓存实测](docs/design/DEEPSEEK_CACHE_BENCHMARK.md) · [混合召回评测](docs/design/MEMORY_RECALL_BENCHMARK.md) · [模型用量与效率](docs/design/EFFICIENCY.md) |
-| 部署与持久化 | [数据库与迁移](docs/guides/DATABASE.md) · [账号与邀请注册](docs/guides/ACCOUNTS.md) |
-| 会话与集成 | [群聊与私聊通道](docs/guides/CHAT_CHANNELS.md) · [MCP 接入](docs/guides/MCP.md) · [多模态生图](docs/guides/IMAGES.md) · [主动触达](docs/guides/ACTIVE_MESSAGES.md) |
-| 完整索引 | [文档目录与维护命令](docs/README.md) |
+```mermaid
+flowchart LR
+    A[Web / MCP] --> B[FastAPI]
+    B --> C[(消息与待回复任务)]
+    C --> D{LangGraph}
+    D -->|私聊| F[角色生成]
+    D -->|群聊| E[选择发言者]
+    E --> F
+    G[权限过滤与记忆检索] --> F
+    F --> H[消息落库与回执]
+    H -.群聊继续.-> E
+    H --> I[SSE 通知与增量拉取]
+```
 
-前端基于 Vue 3 + TypeScript + Vite，后端基于 FastAPI + SQLAlchemy 2.0 + Alembic + LangGraph；本地默认 SQLite，云端支持 PostgreSQL（`pgvector`）。
+| 设计问题 | 实现 | 对应测试 |
+| --- | --- | --- |
+| 谁来接下一句？ | [群聊调度](backend/app/runtime/group_coordinator.py)按最新已送达消息逐次提名。角色可以保持沉默，单轮限制发言和尝试次数。 | [发言顺序与静默](tests/test_actors.py) |
+| 角色可以回忆哪些信息？ | [角色记忆](backend/app/memory/role_memory.py)按账号、空间、会话和角色限定候选，再做[关键词与向量检索](backend/app/memory/retrieval.py)。 | [私聊隔离](tests/test_role_memory.py) |
+| 长对话如何控制输入成本？ | [上下文装配](backend/app/memory/prompt_history.py)将稳定档案、冻结摘要、对话历史和本轮证据分开，按预算保留完整轮次。 | [上下文预算](tests/test_context_budget.py) |
+| 重试时怎样避免重复投递？ | [收件任务](backend/app/conversations/chat_inbox.py)将消息和任务一起持久化，结合租约、稳定标识与回执处理重试。[执行图](backend/app/runtime/graph.py)只保存标识与状态。 | [投递与租约](tests/test_delivery_reliability.py) |
+
+## 实验记录
+
+以下是历史合成场景的单次实验，配置和复现步骤见各自报告。
+
+- [混合记忆召回](docs/design/MEMORY_RECALL_BENCHMARK.md) · 同一组标注数据上，关键词检索命中 60/70 条证据，引入向量后命中 69/70 条，Micro Recall@3 为 **98.6%**。参数在该组数据上调过，10 个无答案问题仍会返回弱相关候选，最终回答是否正确需另测。
+- [长对话缓存](docs/design/DEEPSEEK_CACHE_BENCHMARK.md) · 对同一段 20 轮对话分别重放，12K 和 24K 输入预算下，角色输入缓存命中率分别为 **71.9%** 和 **82.0%**。扩大预算也增加了输入总量，实际成本取决于供应商计价和输出长度。
+
+## 开发与部署
+
+- [测试与本地开发](docs/guides/DEVELOPMENT.md) · [架构说明](docs/design/ARCHITECTURE.md) · [体验评测](docs/guides/EXPERIENCE_EVALUATION.md)
+- [账号与邀请](docs/guides/ACCOUNTS.md) · [数据库迁移](docs/guides/DATABASE.md) · [MCP 接入](docs/guides/MCP.md) · [全部文档](docs/README.md)
+
+部署可使用 [Dockerfile](Dockerfile) 或 [Render Blueprint](render.yaml)。服务启动时执行数据库迁移，健康检查路径为 `/healthz`。

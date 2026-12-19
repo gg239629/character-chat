@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue';
+import { watch, ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import IconButton from '../components/IconButton.vue';
@@ -24,6 +24,7 @@ import {
   type Message,
   type Profile,
 } from '../types';
+import { conversationDraft } from '../conversations';
 import { Timeline } from '../timeline';
 
 const route = useRoute();
@@ -55,9 +56,19 @@ const avatars = ref<Record<string, string>>({});
 const sceneState = ref<Record<string, string>>({});
 const groupAvatars = computed(() => Object.fromEntries(AGENT_ROLES.map((role) => [role, avatars.value[names[role]]])));
 const profileAvatar = computed(() => profile.value.display_avatar || profile.value.avatar || (scope.channel === 'group' ? '' : avatars.value[names[scope.channel]] || companionPortraits[scope.channel]));
-const draftKey = 'chat-draft:' + auth.scope + ':' + location.pathname + location.search;
 const selectedScenario = companionScenarios.find((item) => item.id === route.query.scenario && item.channel === scope.channel);
 const selectedTopic = companionTopics.find((item) => item.id === route.query.topic && item.channel === scope.channel);
+
+const draft = conversationDraft(auth.scope, scope.world, scope.channel, selectedScenario?.id);
+const prefill = selectedScenario?.prompt || selectedTopic?.prompt || '';
+input.value = draft.read() || prefill;
+watch(input, text => draft.save(text === prefill ? '' : text), { flush: 'sync' });
+
+function handleEnter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229 || matchMedia('(pointer: coarse)').matches) return;
+  event.preventDefault();
+  send();
+}
 
 const quickPrompts: Record<Channel, string[]> = {
   group: [
@@ -226,7 +237,9 @@ async function send() {
     }
   } catch (e) {
     timeline.messages = timeline.messages.filter((m) => m.id !== pending.id);
-    if (!input.value) input.value = text;
+    if (!stopped && !expired) {
+      input.value = [text, input.value].filter(Boolean).join('\n');
+    }
     status.value = (e as Error).message;
   } finally {
     sending.value--;
@@ -314,7 +327,9 @@ function openSettings(tab = '模型') {
   settings.value = true;
 }
 
+let expired = false;
 function expire(event: Event) {
+  expired = true;
   const detail = (event as CustomEvent).detail;
   if (detail.changed) return;
   let text = input.value;
@@ -325,7 +340,7 @@ function expire(event: Event) {
       .join('\n');
     text = [sent, text].filter(Boolean).join('\n');
   } catch {}
-  if (text) sessionStorage.setItem(draftKey, text);
+  if (text) draft.save(text);
 }
 
 function visibility() {
@@ -413,8 +428,6 @@ useEvents(() => {
 
 let pollTimer: ReturnType<typeof setInterval>;
 onMounted(() => {
-  input.value = sessionStorage.getItem(draftKey) || selectedScenario?.prompt || selectedTopic?.prompt || '';
-  sessionStorage.removeItem(draftKey);
   window.addEventListener('auth-expired', expire);
   wideChat.addEventListener('change', resizeInspector);
   document.addEventListener('visibilitychange', visibility);
@@ -583,16 +596,17 @@ onUnmounted(() => {
               aria-label="输入消息"
               :placeholder="scope.channel === 'group' ? '想和大家说点什么…' : `和${profile.title}说说心里话…`"
               rows="2"
-              @keydown.enter.exact.prevent="send"
+              @keydown.enter.exact="handleEnter"
             />
             <div class="composer-bar">
               <div class="composer-status" role="status">
-                <span>{{ status || 'Enter 发送 · Shift+Enter 换行' }}</span>
+                <span v-if="status">{{ status }}</span>
+                <span v-else class="keyboard-tip">Enter 发送 · Shift+Enter 换行</span>
                 <IconButton v-if="failedRun" icon="refresh" label="重试" @click="retry" />
               </div>
               <div class="composer-actions">
                 <IconButton icon="image" label="图片" @click="openImage" :busy="imageBusy" />
-                <IconButton icon="wand" label="描述" @click="suggest" :busy="suggesting" />
+                <IconButton icon="chat" label="回复建议" @click="suggest" :busy="suggesting" />
                 <IconButton icon="send" label="发送" type="submit" class="primary" :disabled="!input.trim()" />
               </div>
             </div>

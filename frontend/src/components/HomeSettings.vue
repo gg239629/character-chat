@@ -2,6 +2,7 @@
 import IconButton from './IconButton.vue';
 import ImageSettings from './ImageSettings.vue';
 import SpeechSettings from './SpeechSettings.vue';
+import { clearSpaceDrafts } from '../conversations';
 import { useModal } from '../modal';
 import { ref,onMounted } from 'vue';import { api,auth,json,logout } from '../api';import type { ModelConfig,McpKey } from '../types';
 interface Failure {task_id:string;stage:string;error_type:string;attempts:number;elapsed_ms:number;status:string}
@@ -23,7 +24,7 @@ function saveModel(){return action(async()=>{const result=await api<ModelConfig>
 function testModel(){return action(async()=>{const result=await api<{model:string}>('/api/home/model/test',{method:'POST',body:json(cfg.value),signal:AbortSignal.timeout(120000)});status.value='连接正常 · '+result.model;});}
 function toggleInitiative(){return action(async()=>{const result=await api<{initiative_enabled:boolean}>('/api/home/settings',{method:'PUT',body:json({initiative_enabled:!initiative.value})},scope);initiative.value=result.initiative_enabled;status.value=initiative.value?'主动消息已开启':'主动消息已关闭';});}
 function retryTask(){return action(async()=>{const task=health.value[0];await api('/api/home/tasks/'+encodeURIComponent(task.stage)+'/'+encodeURIComponent(task.task_id)+'/retry',{method:'POST'},scope);health.value=(await api<{failures:Failure[]}>('/api/home/task-health',{},scope)).failures;status.value='已重新排队';});}
-function reset(){return action(async()=>{await api('/api/home/reset',{method:'POST',body:json({confirm:true})},scope);confirmReset.value=false;status.value='已清除，从当前现实时间重新开始';});}
+function reset(){return action(async()=>{await api('/api/home/reset',{method:'POST',body:json({confirm:true})},scope);clearSpaceDrafts(auth.scope,scope.world);confirmReset.value=false;status.value='已清除，从当前现实时间重新开始';});}
 function changePassword(){return action(async()=>{if(password.value!==repeat.value)throw Error('两次密码不一致');await api('/api/auth/password',{method:'POST',body:json({current_password:current.value,new_password:password.value})});await logout();});}
 function createKey(){return action(async()=>{const result=await api<{token:string}>('/api/mcp/keys',{method:'POST',body:json({label:keyLabel.value,scopes:['read',...(write.value?['chat']:[]),...roles.value],daily_limit:daily.value,daily_tokens:tokens.value,days:days.value})});newToken.value=result.token;keys.value=await api<McpKey[]>('/api/mcp/keys');status.value='密钥仅显示这一次，请保存到你的客户端。';});}
 function revoke(id:string){return action(async()=>{await api('/api/mcp/keys/'+id,{method:'DELETE'});keys.value=await api<McpKey[]>('/api/mcp/keys');status.value='已撤销';});}
