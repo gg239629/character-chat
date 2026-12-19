@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
 from backend.app.infrastructure import model_usage
@@ -138,6 +139,15 @@ async def bind_conversation(request: Request, call_next):
         return JSONResponse({"error": "Invalid chat channel"}, 400)
     if len(conversation) > 64:
         return JSONResponse({"error": "Invalid conversation"}, 400)
+    # The inbox and event subscription only use the authenticated account.
+    # Retain the normal ownership check for explicit conversation headers.
+    if (request.method == "GET" and request.url.path in ("/api/conversations", "/api/events")
+            and "X-Conversation-ID" not in request.headers and channel == "group"):
+        token = storage.scope.set((user, conversation))
+        try:
+            return await call_next(request)
+        finally:
+            storage.scope.reset(token)
     try:
         snapshot = await asyncio.to_thread(storage.load_request_data, user, conversation)
         if snapshot['data'].get('world_id'):
@@ -515,7 +525,8 @@ from backend.app.api.messages import save_memory
 
 STATIC = ROOT / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-app.mount('/web',StaticFiles(directory=STATIC/'web',check_dir=False),name='web')
+web_files = StaticFiles(directory=STATIC/'web', check_dir=False)
+app.mount('/web', GZipMiddleware(web_files, minimum_size=1024, compresslevel=5), name='web')
 
 
 def frontend_page():

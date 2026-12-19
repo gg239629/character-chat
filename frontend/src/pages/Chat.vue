@@ -25,7 +25,7 @@ import {
   type Message,
   type Profile,
 } from '../types';
-import { conversationDraft } from '../conversations';
+import { conversationDraft, lastInbox, forgetInbox } from '../conversations';
 import { Timeline } from '../timeline';
 
 const route = useRoute();
@@ -52,8 +52,17 @@ const loading = ref(true);
 const polling = ref(false);
 const suggesting = ref(false);
 const options = ref<string[]>([]);
-const profile = ref<Profile>({ title: names[scope.channel], avatar: '' });
-const avatars = ref<Record<string, string>>({});
+const story = lastInbox(auth.scope).find(item => item.id === scope.world);
+const contact = scope.channel === 'group' ? story : story?.channels?.[scope.channel];
+const profile = ref<Profile>({
+  title: formatChannelTitle(scope.channel, contact?.title),
+  avatar: contact?.avatar || '',
+  display_avatar: story?.channels?.[scope.channel]?.display_avatar,
+});
+const avatars = ref<Record<string, string>>(Object.fromEntries(AGENT_ROLES.map(role => {
+  const person = story?.channels?.[role];
+  return [names[role], person?.display_avatar || person?.avatar || companionPortraits[role]];
+})));
 const groupAvatars = computed(() => Object.fromEntries(AGENT_ROLES.map((role) => [role, avatars.value[names[role]]])));
 const profileAvatar = computed(() => profile.value.display_avatar || profile.value.avatar || (scope.channel === 'group' ? '' : avatars.value[names[scope.channel]] || companionPortraits[scope.channel]));
 const selectedScenario = companionScenarios.find((item) => item.id === route.query.scenario && item.channel === scope.channel);
@@ -151,6 +160,7 @@ async function poll(initial = false) {
     const query = latest ? '?incremental=true&after=' + encodeURIComponent(latest.id) : '';
     const data = await api<{ messages: Message[]; delta: boolean; unchanged: boolean }>('/api/messages' + query, {}, scope);
     if (epoch !== timeline.epoch || stopped) return;
+    loading.value = false;
     if (!data.unchanged) {
       timeline.receive(data.messages, data.delta, epoch);
       await nextTick();
@@ -162,7 +172,7 @@ async function poll(initial = false) {
   } finally {
     polling.value = false;
     loading.value = false;
-    await markRead();
+    if (!stopped) await markRead();
     if (pollAgain) {
       pollAgain = false;
       poll();
@@ -172,9 +182,11 @@ async function poll(initial = false) {
 
 async function refresh() {
   try {
-    const info = await api<{ role_avatars: Record<string, string> }>('/api/info?details=false', {}, scope);
-    avatars.value = info.role_avatars;
-    const loaded = await api<Profile>('/api/conversation/profile', {}, scope);
+    const loaded = await api<Profile & { role_avatars: Record<string, string> }>(
+      '/api/conversation/profile?include_avatars=true', {}, scope,
+    );
+    if (stopped) return;
+    avatars.value = loaded.role_avatars || avatars.value;
     profile.value = { ...loaded, title: formatChannelTitle(scope.channel, loaded.title) };
     document.title = profile.value.title + ' · 相伴';
   } catch (e) {
@@ -209,7 +221,7 @@ async function send() {
     if (epoch === timeline.epoch) {
       const item = timeline.messages.find((m) => m.id === pending.id);
       if (item) item.id = result.message_id;
-      status.value = '已发送';
+      status.value = '';
       watchRun(result.id);
     }
   } catch (e) {
@@ -259,6 +271,7 @@ async function clearDisplay() {
   }
   try {
     await api('/api/messages/clear-display', { method: 'POST' }, scope);
+    forgetInbox();
     timeline.clear();
     lastRead = '';
     settings.value = false;
@@ -321,7 +334,11 @@ function expire(event: Event) {
 }
 
 function visibility() {
-  if (!document.hidden) poll();
+  if (!document.hidden) {
+    poll();
+    refreshImages();
+    for (const id of watchedRuns) watchRun(id);
+  }
 }
 
 const imageDialog = ref(false);
@@ -339,8 +356,13 @@ async function refreshImages() {
   if (stopped || document.hidden || imagePending) return;
   imagePending = true;
   try {
-    imageJobs.value = (await api<ImageJob[]>('/api/images', {}, scope)).filter((j) => !dismissedImages.has(j.id));
-    if (!imageJobs.value.some((j) => ['pending', 'running'].includes(j.status))) await poll();
+    const jobs = await api<ImageJob[]>('/api/images', {}, scope);
+    if (stopped) return;
+    const completed = jobs.some(job => job.status === 'done' && imageJobs.value.some(
+      old => old.id === job.id && (old.status === 'pending' || old.status === 'running'),
+    ));
+    imageJobs.value = jobs.filter(job => !dismissedImages.has(job.id));
+    if (completed) await poll();
   } catch {
   } finally {
     imagePending = false;
@@ -408,7 +430,8 @@ onMounted(() => {
   window.addEventListener('auth-expired', expire);
   wideChat.addEventListener('change', resizeInspector);
   document.addEventListener('visibilitychange', visibility);
-  refresh();
+  document.title = profile.value.title + ' · 相伴';
+  if (!story) refresh();
   poll(true);
   refreshImages();
   imageTimer = setInterval(() => {
@@ -549,7 +572,7 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <div v-if="status || failedRun" class="composer-status" role="status">
+          <div class="composer-status" role="status">
             <span>{{ status }}</span>
             <IconButton v-if="failedRun" icon="refresh" label="重试" @click="retry" />
           </div>
