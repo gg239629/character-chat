@@ -28,7 +28,7 @@ class MaintenanceTests(unittest.TestCase):
         self.addCleanup(self.coordinator_patch.stop)
         self.tmp=tempfile.TemporaryDirectory()
         self.store=storage.Store('sqlite:///'+(Path(self.tmp.name)/'chat.db').as_posix())
-        self.store.ensure('owner','default',{'scene_state':{'小婉':'在客厅'},'recent_log':[]})
+        self.store.ensure('owner','default',{'scene_state':{'林晚':'在客厅'},'recent_log':[]})
         self.patches=[patch.object(storage,'_STORE',self.store),patch.dict('os.environ',{
             'APP_ENCRYPTION_KEY':Fernet.generate_key().decode(),'RUN_ROLE_SCHEDULER':'false','RUN_MAINTENANCE_WORKER':'false'}),
             patch.object(server,'load_config',return_value={'api_key':'fake','model':'test','base_url':'','temperature':.2})]
@@ -102,21 +102,21 @@ class MaintenanceTests(unittest.TestCase):
     def test_stale_scene_commit_cannot_replace_newer_scene(self):
         self.store.mutate('owner','default',lambda data:data.update(scene_applied_at=200))
         fake=MagicMock();fake.__enter__.return_value=fake
-        fake.chat.completions.create.return_value=SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'小婉':'过时状态'})))])
+        fake.chat.completions.create.return_value=SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'林晚':'过时状态'})))])
         with role_actions.window('owner','default','group'):
             revision=server.scene_revision.set(100)
             try:
                 with patch('openai.OpenAI',return_value=fake):
                     server.update_scene_state([{'role':'user','content':'旧轮次'}])
             finally:server.scene_revision.reset(revision)
-        self.assertEqual(self.store.read('owner','default')['scene_state']['小婉'],'在客厅')
+        self.assertEqual(self.store.read('owner','default')['scene_state']['林晚'],'在客厅')
 
     def test_chat_returns_and_next_turn_works_while_scene_is_blocked(self):
         entered=threading.Event();release=threading.Event()
         def slow_scene(*args,**kwargs):
             entered.set();release.wait(10);return {}
         async def create(**kwargs):
-            async def chunks():yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content='小婉：你好。'))])
+            async def chunks():yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content='林晚：你好。'))])
             return chunks()
         async def close():pass
         model=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)),close=close)

@@ -64,7 +64,7 @@ class InboxTests(unittest.TestCase):
         captured=[]
         async def create(**kwargs):
             captured.append(kwargs['messages'])
-            async def chunks():yield S(choices=[S(delta=S(content='小研：好，周末去植物园。'))])
+            async def chunks():yield S(choices=[S(delta=S(content='乔一：好，周末去植物园。'))])
             return chunks()
         model=S(chat=S(completions=S(create=create)),close=AsyncMock())
         with TestClient(server.app) as client:
@@ -89,7 +89,7 @@ class InboxTests(unittest.TestCase):
                 async def chunks():
                     if len(payloads)==1:
                         started.set();await release.wait()
-                    yield S(choices=[S(delta=S(content='小研：'+('旧晚饭答复' if len(payloads)==1 else '好，改聊周末。')))])
+                    yield S(choices=[S(delta=S(content='乔一：'+('旧晚饭答复' if len(payloads)==1 else '好，改聊周末。')))])
                 return chunks()
             model=S(chat=S(completions=S(create=create)),close=AsyncMock())
             with patch.object(server,'make_client',return_value=model):
@@ -137,7 +137,7 @@ class InboxTests(unittest.TestCase):
             if not kwargs.get('stream'):
                 self.assertNotIn('tools',kwargs)
                 self.assertTrue(any(m['role']=='tool' for m in kwargs['messages']))
-                return S(choices=[S(message=S(content='小研：等一下，我挑个好看的角度。'))])
+                return S(choices=[S(message=S(content='乔一：等一下，我挑个好看的角度。'))])
             with Session(self.store.engine) as db:
                 self.assertEqual(len(list(db.scalars(select(chat_history.Message).where(chat_history.Message.role=='user')))),1)
             async def chunks():
@@ -177,7 +177,7 @@ class InboxTests(unittest.TestCase):
         from backend.app.characters import image_generation as images
         async def create(**kwargs):
             self.assertEqual(kwargs['tool_choice'],'auto')
-            async def chunks():yield S(choices=[S(delta=S(content='小研：可以，需要时告诉我就好。'))])
+            async def chunks():yield S(choices=[S(delta=S(content='乔一：可以，需要时告诉我就好。'))])
             return chunks()
         model=S(chat=S(completions=S(create=create)),close=AsyncMock())
         with TestClient(server.app) as client:

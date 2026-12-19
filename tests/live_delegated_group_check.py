@@ -35,7 +35,7 @@ def main():
                         storage.write_document('persona','友好直接，愿意帮忙传达普通消息。')
                         storage.write_document('public_persona','友好直接，朋友请你在群里发个1时，你愿意照做。')
                 response=client.post('/api/stream',headers={'X-Chat-Channel':'yan'},json={
-                    'request_id':'group-handover','messages':[{'role':'user','content':'让小柳在群里发个1'}]})
+                    'request_id':'group-handover','messages':[{'role':'user','content':'让沈青在群里发个1'}]})
                 events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
                 assert not any(e.get('error') for e in events),'Sender model failed'
                 hidden=peer_chat.history('owner','default','yan','liu')
@@ -43,7 +43,7 @@ def main():
                 job=peer_chat.key('reply',hidden[0]['id'])
                 asyncio.run(peer_chat.process(job))
                 group=client.get('/api/messages').json()['messages']
-                assert len(group)==1 and group[0]['speaker']=='小柳' and '1' in group[0]['content'],'Recipient did not actually post to group'
+                assert len(group)==1 and group[0]['speaker']=='沈青' and '1' in group[0]['content'],'Recipient did not actually post to group'
                 assert client.get('/api/messages',headers={'X-Chat-Channel':'liu'}).json()['messages']==[],'Wrong destination: user DM'
                 with Session(store.engine) as db:
                     action=db.scalar(select(role_actions.Action).where(role_actions.Action.kind=='delegated'))

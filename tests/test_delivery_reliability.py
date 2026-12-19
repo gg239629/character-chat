@@ -48,7 +48,7 @@ class ReliabilityTests(unittest.TestCase):
             try:self.assertEqual(chat_history.poll_visible(last),([],True))
             finally:event.remove(self.store.engine,'before_cursor_execute',query)
             self.assertFalse(any('chat_messages.content' in q for q in queries))
-            chat_history.append('second',0,'assistant','new buffered reply','小研')
+            chat_history.append('second',0,'assistant','new buffered reply','乔一')
             messages,unchanged=chat_history.poll_visible(last)
             self.assertFalse(unchanged);self.assertEqual(len(messages),2)
             chat_history.clear_display()

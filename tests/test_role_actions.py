@@ -39,13 +39,13 @@ class RoleActionTests(unittest.TestCase):
         self.store.engine.dispose();self.tmp.cleanup()
 
     def test_cross_send_is_real_audited_and_not_duplicated(self):
-        decision={'decision':'send','message':'小研：大家周末想去哪儿？','reply':'好，我来问问。','reason':'愿意帮忙'}
+        decision={'decision':'send','message':'乔一：大家周末想去哪儿？','reply':'好，我来问问。','reason':'愿意帮忙'}
         body={'request_id':'cross-once','messages':[{'role':'user','content':'你在群里问问大家周末想去哪儿'}]}
         with TestClient(server.app) as client,patch.object(actions,'ask_json',new=AsyncMock(return_value=decision)):
             response=client.post('/api/stream',headers={'X-Chat-Channel':'yan'},json=body)
             self.assertIn('"done": true',response.text)
             group=client.get('/api/messages').json()['messages']
-            self.assertEqual([m['content'] for m in group],['小研：大家周末想去哪儿？'])
+            self.assertEqual([m['content'] for m in group],['乔一：大家周末想去哪儿？'])
             private=client.get('/api/messages',headers={'X-Chat-Channel':'yan'}).json()['messages']
             self.assertNotIn('已发送到群聊',private[-1]['content']);self.assertIn('好，我来问问',private[-1]['content'])
             audit=client.get('/api/actions',headers={'X-Chat-Channel':'yan'}).json()['actions']
@@ -57,12 +57,12 @@ class RoleActionTests(unittest.TestCase):
 
     def test_delivered_message_survives_physical_metadata_failure(self):
         action=actions.insert_action('owner','default','yan','group','requested','metadata-failure',{
-            'decision':'send','message':'小研：大家来吃饭。'})
+            'decision':'send','message':'乔一：大家来吃饭。'})
         with patch('backend.app.world.world_events.capture',side_effect=RuntimeError('metadata unavailable')):
             result=asyncio.run(actions.deliver(action['id']))
         self.assertEqual(result['status'],'sent')
         with actions.window('owner','default','group'):
-            self.assertEqual([m['content'] for m in chat_history.messages()],['小研：大家来吃饭。'])
+            self.assertEqual([m['content'] for m in chat_history.messages()],['乔一：大家来吃饭。'])
         with Session(self.store.engine) as db:
             self.assertEqual(db.get(actions.Action,action['id']).status,'sent')
 
@@ -78,7 +78,7 @@ class RoleActionTests(unittest.TestCase):
 
     def test_delayed_send_cancel_and_owner_validation(self):
         action=actions.insert_action('owner','default','yan','group','requested','later',{
-            'decision':'later','message':'小研：稍后见','delay_minutes':5,'reason':'正在忙'})
+            'decision':'later','message':'乔一：稍后见','delay_minutes':5,'reason':'正在忙'})
         self.assertEqual(asyncio.run(actions.deliver(action['id']))['status'],'pending')
         with TestClient(server.app) as client:
             self.assertEqual(client.post('/api/actions/'+action['id']+'/cancel',headers={'X-Chat-Channel':'wan'}).status_code,404)
@@ -88,14 +88,14 @@ class RoleActionTests(unittest.TestCase):
 
     def test_scheduled_action_delivered_once_after_restart(self):
         action=actions.insert_action('owner','default','liu','group','requested','due',{
-            'decision':'later','message':'小柳：约好的提醒','delay_minutes':1},now=time.time()-120)
+            'decision':'later','message':'沈青：约好的提醒','delay_minutes':1},now=time.time()-120)
         asyncio.run(actions.deliver(action['id']))
         asyncio.run(actions.deliver(action['id']))
         with actions.window('owner','default','group'):
-            self.assertEqual([m['content'] for m in chat_history.messages()],['小柳：约好的提醒'])
+            self.assertEqual([m['content'] for m in chat_history.messages()],['沈青：约好的提醒'])
 
     def test_target_leases_and_failures_do_not_claim_delivery(self):
-        action=actions.insert_action('owner','default','yan','group','requested','busy',{'decision':'send','message':'小研：稍等'})
+        action=actions.insert_action('owner','default','yan','group','requested','busy',{'decision':'send','message':'乔一：稍等'})
         with actions.window('owner','default','group'):
             self.assertTrue(chat_history.claim('busy-target'))
             result=asyncio.run(actions.deliver(action['id']))
@@ -128,7 +128,7 @@ class RoleActionTests(unittest.TestCase):
     def test_proactive_private_send_no_repeated_unanswered_contact(self):
         self.prepare_old_private()
         now=time.time()
-        answer=AsyncMock(return_value={'decision':'send','message':'小研：周末的植物园计划，几点出发？','reason':'未完成约定'})
+        answer=AsyncMock(return_value={'decision':'send','message':'乔一：周末的植物园计划，几点出发？','reason':'未完成约定'})
         with patch.object(actions,'ask_json',new=answer):
             result=asyncio.run(actions.autonomous('owner','default','yan',now))
             self.assertEqual(result['status'],'sent')
@@ -145,7 +145,7 @@ class RoleActionTests(unittest.TestCase):
         captured=[]
         async def decide(cfg,system,context):
             captured.append(context)
-            return {'decision':'send','target':'group','message':'小研：大家今天有空吗？','reason':'公开话题'}
+            return {'decision':'send','target':'group','message':'乔一：大家今天有空吗？','reason':'公开话题'}
         with patch.object(actions,'ask_json',new=decide):
             self.assertEqual(asyncio.run(actions.autonomous('owner','default','yan'))['status'],'sent')
         self.assertNotIn('private_history',captured[-1])
@@ -153,7 +153,7 @@ class RoleActionTests(unittest.TestCase):
         self.assertNotIn('昨天约好周末去植物园',json.dumps(captured[-1],ensure_ascii=False))
 
     def test_peer_delivery_is_hidden_from_all_user_windows(self):
-        action=actions.insert_action('owner','default','yan','liu','requested','peer',{'decision':'send','message':'小研：周末有空吗？'})
+        action=actions.insert_action('owner','default','yan','liu','requested','peer',{'decision':'send','message':'乔一：周末有空吗？'})
         self.assertEqual(asyncio.run(actions.deliver(action['id']))['status'],'sent')
         with TestClient(server.app) as client:
             self.assertEqual(client.get('/api/messages').json()['messages'],[])
@@ -176,12 +176,12 @@ class RoleActionTests(unittest.TestCase):
         with actors.role_scope('owner','default','liu'):
             storage.write_document('behavior',{'quiet_start':0,'quiet_end':0,'respond_to_roles':True})
             chat_history.bootstrap();chat_history.append('secret',0,'user','private-liu-user-secret')
-        action=actions.insert_action('owner','default','yan','liu','requested','peer-reaction',{'decision':'send','message':'小研：今天一起看书吗？'})
+        action=actions.insert_action('owner','default','yan','liu','requested','peer-reaction',{'decision':'send','message':'乔一：今天一起看书吗？'})
         asyncio.run(actions.deliver(action['id']))
         captured=[]
         async def decide(cfg,system,context):
             captured.append(context)
-            return {'decision':'send','message':'小柳：好，什么时候？','reason':'愿意交流'}
+            return {'decision':'send','message':'沈青：好，什么时候？','reason':'愿意交流'}
         with patch.object(actions,'ask_json',new=decide):
             from backend.app.conversations import peer_chat
             with Session(self.store.engine) as db:
@@ -233,7 +233,7 @@ class RoleActionTests(unittest.TestCase):
         async def close():pass
         model=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)),close=close)
         with TestClient(server.app) as client,patch.object(actions,'ask_json',new=AsyncMock(return_value=decision)) as decide,patch.object(server,'make_client',return_value=model):
-            response=client.post('/api/stream',json={'request_id':'group-private-one','messages':[{'role':'user','content':'小研，你私信给我发个1'}]})
+            response=client.post('/api/stream',json={'request_id':'group-private-one','messages':[{'role':'user','content':'乔一，你私信给我发个1'}]})
             self.assertIn('"done": true',response.text)
             self.assertEqual(decide.await_count,1)
             self.assertEqual(len(client.get('/api/messages',headers={'X-Chat-Channel':'yan'}).json()['messages']),1)
@@ -243,13 +243,13 @@ class RoleActionTests(unittest.TestCase):
         with TestClient(server.app) as client,patch.object(server.group_coordinator,'plan',new=AsyncMock(return_value=[])):
             for choice in ['refuse','ask']:
                 with patch.object(actions,'ask_json',new=AsyncMock(return_value={'decision':choice,'reply':'我先不发。'})):
-                    response=client.post('/api/stream',json={'request_id':'group-'+choice,'messages':[{'role':'user','content':'小婉私信我发1'}]})
+                    response=client.post('/api/stream',json={'request_id':'group-'+choice,'messages':[{'role':'user','content':'林晚私信我发1'}]})
                     self.assertNotIn('已发送到与你的私聊',response.text)
                 self.assertEqual(client.get('/api/messages',headers={'X-Chat-Channel':'wan'}).json()['messages'],[])
             with actions.window('owner','default','wan'):
                 chat_history.claim('private-busy')
             with patch.object(actions,'ask_json',new=AsyncMock(return_value={'decision':'send','message':'1','reply':'好。'})):
-                response=client.post('/api/stream',json={'request_id':'group-queued','messages':[{'role':'user','content':'小婉私信给我发1'}]})
+                response=client.post('/api/stream',json={'request_id':'group-queued','messages':[{'role':'user','content':'林晚私信给我发1'}]})
                 self.assertNotIn('已发送到与你的私聊',response.text)
                 action=client.get('/api/actions').json()['actions'][0]
                 self.assertEqual(action['status'],'pending')

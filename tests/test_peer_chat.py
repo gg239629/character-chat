@@ -82,12 +82,12 @@ class PeerTests(unittest.TestCase):
             self.assertNotIn('hidden-body-marker',response.text)
 
     def test_inquiry_response_followup_real_order_and_retry(self):
-        task=peer.enqueue_inquiry('owner','default','liu','liu','user-question','小研面做好了吗','我不清楚，我问问她。')
-        self.assertEqual(task,peer.enqueue_inquiry('owner','default','liu','liu','user-question','小研面做好了吗','我不清楚。'))
+        task=peer.enqueue_inquiry('owner','default','liu','liu','user-question','乔一面做好了吗','我不清楚，我问问她。')
+        self.assertEqual(task,peer.enqueue_inquiry('owner','default','liu','liu','user-question','乔一面做好了吗','我不清楚。'))
         decisions=AsyncMock(side_effect=[
             {'decision':'send','target':'yan','message':'面做好了吗？'},
             {'decision':'send','message':'做好了，来吃吧。'},
-            {'decision':'send','message':'我问到小研了，她说面做好了。'}])
+            {'decision':'send','message':'我问到乔一了，她说面做好了。'}])
         with patch.object(actions,'ask_json',new=decisions):
             asyncio.run(peer.process(task));asyncio.run(peer.process(task))
             messages=peer.history('owner','default','liu','yan')
@@ -148,22 +148,22 @@ class PeerTests(unittest.TestCase):
 
     def test_status_bar_truth_does_not_give_everyone_omniscience(self):
         self.store.mutate('owner','default',lambda d:d.update(scene_state={
-            '小柳':'公园·散步','小研':'密室·藏礼物','上一段停在':'只有小研知道的礼物秘密'}))
+            '沈青':'公园·散步','乔一':'密室·藏礼物','上一段停在':'只有乔一知道的礼物秘密'}))
         with actions.window('owner','default','liu'):
-            _,payload=server.actor_payload('liu',[{'role':'user','content':'小研在哪'}],False)
+            _,payload=server.actor_payload('liu',[{'role':'user','content':'乔一在哪'}],False)
             text=json.dumps(payload,ensure_ascii=False)
             self.assertIn('公园·散步',text)
             self.assertNotIn('密室·藏礼物',text)
-            self.assertNotIn('只有小研知道的礼物秘密',text)
+            self.assertNotIn('只有乔一知道的礼物秘密',text)
 
     def test_archive_provenance_permissions_and_dedup(self):
         now=time.time()
         with Session(self.store.engine) as db:
             for i in range(150):
                 db.add(peer.Message(id=f'm{i:03}',user_id='owner',world_id='default',pair='liu-yan',sender='yan',recipient='liu',
-                    content=f'小研：兰花计划第{i}条',created_at=now+i,reply_to='',event_id='orchid',depth=0))
+                    content=f'乔一：兰花计划第{i}条',created_at=now+i,reply_to='',event_id='orchid',depth=0))
             db.commit()
-        with patch.object(actions,'ask_json',new=AsyncMock(return_value={'summary':'小研在角色私聊中告诉小柳：约定去植物园看兰花，具体时间待定。'})) as summarize:
+        with patch.object(actions,'ask_json',new=AsyncMock(return_value={'summary':'乔一在角色私聊中告诉沈青：约定去植物园看兰花，具体时间待定。'})) as summarize:
             asyncio.run(peer.archive_pair('owner','default','liu','yan'))
             asyncio.run(peer.archive_pair('owner','default','liu','yan'))
             self.assertEqual(summarize.await_count,1)
@@ -186,11 +186,11 @@ class PeerTests(unittest.TestCase):
     def test_legacy_peer_messages_move_without_replaying_or_losing_user_history(self):
         from backend.app.memory import memory_autosave
         action=actions.insert_action('owner','default','yan','liu','autonomous','legacy',
-            {'decision':'send','message':'小研：旧的角色私信'})
+            {'decision':'send','message':'乔一：旧的角色私信'})
         with actions.window('owner','default','liu'):
             chat_history.bootstrap()
             chat_history.append('user-original',0,'user','保留用户自己的记录')
-            chat_history.append('old-peer',0,'assistant','小研：旧的角色私信','小研',True,
+            chat_history.append('old-peer',0,'assistant','乔一：旧的角色私信','乔一',True,
                 {'source':'role_action','action_id':action['id']})
             mid=chat_history.messages()[-1]['id']
             memory_autosave.flush(*storage.scope.get(),force=True)

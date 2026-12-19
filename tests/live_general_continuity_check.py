@@ -11,15 +11,15 @@ def main():
     cfg=server.load_config();assert not server.check_cfg(cfg),'Missing model configuration'
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);store=storage.Store('sqlite:///'+(root/'test.db').as_posix())
-        store.ensure('owner','default',{'scene_state':{'小柳':'卧室·看书'},'recent_log':[]})
+        store.ensure('owner','default',{'scene_state':{'沈青':'卧室·看书'},'recent_log':[]})
         prompt=root/'prompt.md';prompt.write_text(server.read_text(server.PROMPT_FILE),encoding='utf-8')
         try:
             with patch.object(storage,'_STORE',store),patch.object(server,'load_config',return_value=cfg),patch.object(server,'PROMPT_FILE',prompt),\
                 patch.object(server,'MEMORY_MD',root/'none'),patch.dict('os.environ',{
                     'APP_ENCRYPTION_KEY':Fernet.generate_key().decode(),'RUN_ROLE_SCHEDULER':'false','RUN_MAINTENANCE_WORKER':'false'}),TestClient(server.app) as client:
                 continuity.capture('owner','default','liu',{'id':'identity','role':'user','content':'我是男性。','created_at':100})
-                for stamp,action in [(101,'小柳：（走进卧室）'),(102,'小柳：（正要走进厨房）')]:
-                    continuity.capture('owner','default','liu',{'id':str(stamp),'role':'assistant','speaker':'小柳','content':action,'created_at':stamp})
+                for stamp,action in [(101,'沈青：（走进卧室）'),(102,'沈青：（正要走进厨房）')]:
+                    continuity.capture('owner','default','liu',{'id':str(stamp),'role':'assistant','speaker':'沈青','content':action,'created_at':stamp})
                 response=client.post('/api/stream',headers={'X-Chat-Channel':'liu'},json={'request_id':'check',
                     'messages':[{'role':'user','content':'先别去厨房。按你确实知道的设定，说一下我是男性还是女性，以及你最后明确站在哪个房间？简短回答。'}]})
                 events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]

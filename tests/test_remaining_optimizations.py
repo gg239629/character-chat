@@ -22,9 +22,9 @@ class RemainingTests(unittest.TestCase):
     def test_buffered_and_durable_messages_have_same_provenance(self):
         with TestClient(__import__('server').app):
             with importlib.import_module('backend.app.runtime.role_actions').window('owner','default','yan'):
-                chat_history.bootstrap();chat_history.append('buffered',0,'assistant','小研：你好','小研')
+                chat_history.bootstrap();chat_history.append('buffered',0,'assistant','乔一：你好','乔一')
                 memory_autosave.flush(*storage.scope.get(),force=True)
-                message_service.durable_append('durable',0,'assistant','小研：你好','小研')
+                message_service.durable_append('durable',0,'assistant','乔一：你好','乔一')
                 records=storage.get_store().read(*storage.scope.get())['recent_log']
                 left={k:v for k,v in records[-2].items() if k not in ('id','saved_at')}
                 right={k:v for k,v in records[-1].items() if k not in ('id','saved_at')}
@@ -35,9 +35,9 @@ class RemainingTests(unittest.TestCase):
             chat_history.bootstrap();chat_history.append('one',0,'user','第一句')
             memory_autosave.flush(*storage.scope.get(),force=True)
             first=chat_history.messages()[-1]['id']
-            chat_history.append('two',0,'assistant','小研：第二句','小研')
+            chat_history.append('two',0,'assistant','乔一：第二句','乔一')
             delta=client.get('/api/messages',params={'after':first,'incremental':True}).json()
-            self.assertTrue(delta['delta']);self.assertEqual([m['content'] for m in delta['messages']],['小研：第二句'])
+            self.assertTrue(delta['delta']);self.assertEqual([m['content'] for m in delta['messages']],['乔一：第二句'])
             second=delta['messages'][0]['id']
             # A cursor still in RAM remains valid before the minute checkpoint.
             self.assertTrue(client.get('/api/messages',params={'after':second,'incremental':True}).json()['unchanged'])
@@ -55,7 +55,7 @@ class RemainingTests(unittest.TestCase):
             self.assertFalse(response['delta']);self.assertEqual(response['messages'],[])
 
     def test_observation_and_received_report_are_distinct(self):
-        record={'id':'public-action','role':'assistant','speaker':'小研','content':'小研：（拿起快递，放下盒子）','created_at':1}
+        record={'id':'public-action','role':'assistant','speaker':'乔一','content':'乔一：（拿起快递，放下盒子）','created_at':1}
         event_memory.capture('owner','default','group',record)
         own=event_memory.recall('owner','default','yan','快递')
         peer=event_memory.recall('owner','default','liu','快递')
@@ -64,14 +64,14 @@ class RemainingTests(unittest.TestCase):
         self.assertIn('不能当作本人目击',peer[0]['basis'])
 
     def test_private_report_known_only_by_actual_recipient(self):
-        peer_chat.send('owner','default','yan','liu','小研：（取出礼物，放下礼盒）','gift')
+        peer_chat.send('owner','default','yan','liu','乔一：（取出礼物，放下礼盒）','gift')
         self.assertEqual(event_memory.recall('owner','default','liu','礼物')[0]['kind'],'reported_action')
         self.assertEqual(event_memory.recall('owner','default','wan','礼物'),[])
         self.assertEqual(len(self.store.read('owner','default')['witnessed_events']),1)
 
     def test_explicit_physical_handover_is_witnessed_but_same_home_is_not(self):
-        event_memory.capture('owner','default','yan',{'id':'gift','role':'assistant','speaker':'小研',
-            'content':'小研：（取出礼物，递给小柳）','created_at':1})
+        event_memory.capture('owner','default','yan',{'id':'gift','role':'assistant','speaker':'乔一',
+            'content':'乔一：（取出礼物，递给沈青）','created_at':1})
         self.assertEqual(event_memory.recall('owner','default','liu','礼物')[0]['kind'],'observed_action')
         self.assertEqual(event_memory.recall('owner','default','wan','礼物'),[])
 
@@ -82,8 +82,8 @@ class RemainingTests(unittest.TestCase):
         self.assertNotIn('secret',json.dumps(report))
 
     def test_reported_lie_does_not_replace_actual_observation(self):
-        event_memory.capture('owner','default','yan',{'id':'actual','role':'assistant','speaker':'小研',
-            'content':'小研：（拿起快递，放下盒子）','created_at':1})
+        event_memory.capture('owner','default','yan',{'id':'actual','role':'assistant','speaker':'乔一',
+            'content':'乔一：（拿起快递，放下盒子）','created_at':1})
         peer_chat.send('owner','default','yan','liu','快递还没拿到。','claim')
         liu=event_memory.recall('owner','default','liu','快递')
         self.assertEqual(liu[0]['kind'],'reported_action')

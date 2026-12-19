@@ -27,7 +27,7 @@ class MemoryAutosaveTests(unittest.TestCase):
     def test_minute_checkpoint_batches_and_latest_messages_remain_readable(self):
         with patch('backend.app.conversations.chat_history.time.time',return_value=120.5):
             chat_history.append('first',0,'user','刚说的内容')
-            chat_history.append('second',0,'assistant','小研：我记得','小研')
+            chat_history.append('second',0,'assistant','乔一：我记得','乔一')
         raw=self.store.read('owner','default')
         self.assertEqual(raw['recent_log'],[]);self.assertEqual(len(autosave.pending('owner','default')),2)
         self.assertEqual(autosave.checkpoint_due('owner','default'),180)
@@ -54,14 +54,14 @@ class MemoryAutosaveTests(unittest.TestCase):
                 self.assertEqual(len(chat_history.messages()),1)
                 self.assertEqual(len(storage.memory_pack()['recent_log']),1)
         finally:reopened.engine.dispose()
-        chat_history.append('shutdown',0,'assistant','正常关闭补存','小研')
+        chat_history.append('shutdown',0,'assistant','正常关闭补存','乔一')
         autosave.flush_due(force=True)
         with Session(self.store.engine) as db:self.assertEqual(len(list(db.scalars(select(chat_history.Message)))),2)
 
     def test_scope_metadata_clear_and_reset_are_preserved(self):
         with role_actions.window('owner','default','yan'):
             chat_history.bootstrap()
-            chat_history.append('private',0,'assistant','小研：1','小研',True,{'source':'role_action','action_id':'linked'})
+            chat_history.append('private',0,'assistant','乔一：1','乔一',True,{'source':'role_action','action_id':'linked'})
             raw=self.store.read('owner',actors.role_id('default','yan'))
             self.assertEqual(raw.get('recent_log',[]),[])
             chat_history.clear_display()
@@ -80,7 +80,7 @@ class MemoryAutosaveTests(unittest.TestCase):
 
     def test_overflow_and_archive_checks_run_at_minute_boundary_and_are_coalesced(self):
         with patch('backend.app.conversations.chat_history.time.time',return_value=120.5):
-            for i in range(250):chat_history.append('batch-'+str(i),0,'user' if i%2==0 else 'assistant','消息'+str(i),'' if i%2==0 else '小研')
+            for i in range(250):chat_history.append('batch-'+str(i),0,'user' if i%2==0 else 'assistant','消息'+str(i),'' if i%2==0 else '乔一')
             for i in range(3):maintenance.enqueue('owner','default','group','round-'+str(i),120.5+i,scene=False)
         with Session(self.store.engine) as db:
             jobs=list(db.scalars(select(maintenance.Job)))

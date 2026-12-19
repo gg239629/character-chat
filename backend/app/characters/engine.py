@@ -35,7 +35,7 @@ MEMORY_DIR = ROOT / "memory"
 MEMORY_MD = MEMORY_DIR / "陪伴角色.md"
 MEMORY_JSON = MEMORY_DIR / "记忆包.json"
 
-from backend.app.characters.role_routing import recent_rounds
+from backend.app.characters.role_routing import NAME_PATTERN, ROLES as PRIVATE_NAMES, recent_rounds
 from backend.app.memory import long_memory
 from backend.app.infrastructure import storage
 from backend.app.characters import actors
@@ -53,7 +53,6 @@ from uuid import uuid4
 from contextvars import ContextVar
 
 from backend.app.core.context import chat_world, scene_revision
-PRIVATE_NAMES = {"wan": "小婉", "yan": "小研", "liu": "小柳"}
 
 from functools import lru_cache
 from backend.app.core import services
@@ -332,7 +331,7 @@ def recent_phrases(history, name, limit=6):
         text = message.get('content') or ''
         if not text.startswith((name + '：', name + ':')):
             continue
-        body = re.sub(r'^小[婉研柳][：:]', '', text)
+        body = re.sub(rf'^(?:{NAME_PATTERN})[：:]', '', text)
         for clause in re.split(r'[。！？\n]', re.sub(r'[（(][^（）()]*[）)]', '', body)):
             clause = clause.strip(' ，,、…—～~')
             if 4 <= len(clause) <= 20 and clause not in used:
@@ -340,6 +339,12 @@ def recent_phrases(history, name, limit=6):
         if len(used) >= limit:
             break
     return used[:limit]
+
+def last_reply_asked(messages):
+    # Only look at the latest companion turn, never at the user's punctuation.
+    last = next((m for m in reversed(messages) if m.get('role') == 'assistant'), None)
+    return bool(last and re.search(r'[?？]|(?:吗|你呢|要不要)[。！!\s]*$', last.get('content') or ''))
+
 
 def actor_payload(role, messages, group):
     """Build one actor's context from their own memory and public information."""
@@ -426,6 +431,10 @@ def actor_payload(role, messages, group):
             payload.append({'role':'system','content':'本轮相关历史证据（历史动作不等于当前仍在进行；听说不等于亲历）：'+json.dumps(history,ensure_ascii=False,separators=(',',':'))})
         if profile_details:
             payload.append({'role':'system','content':profile_details})
+        if last_reply_asked(current_context):
+            payload.append({'role': 'system', 'content':
+                '上一条伙伴消息已经问过了。接住用户这次说的内容，别接力追问或换种说法再问。'
+                '除非用户明确要你继续提问或有必要确认的关键信息，这次用陈述句结束。'})
         used=services.prompts().recent_phrases(current_context,name)
         if used:
             payload.append({'role':'system','content':
@@ -712,21 +721,21 @@ async def chat_stream(body: ChatIn):
 
     return StreamingResponse(gen(),media_type="text/event-stream",headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
 
-SCENE_FIELDS = ("时间", "地点", "在场人物", "小婉", "小研", "小柳", "主要交谈角色", "上一段停在")
+SCENE_FIELDS = ("时间", "地点", "在场人物", "林晚", "乔一", "沈青", "主要交谈角色", "上一段停在")
 
 SCENE_SYSTEM = """你是场记，只更新当前场景，不续写故事。
-输出 JSON 对象，字段为：时间、地点、在场人物、小婉、小研、小柳、主要交谈角色、上一段停在。三个人物字段用对象 {"地点":"卧室","动作":"刚起床"}，地点和动作连同分隔符总计不超过10个字，只写物理地点和正在做什么，不写心理、对话、关系或历史；其他字段为字符串。
+输出 JSON 对象，字段为：时间、地点、在场人物、林晚、乔一、沈青、主要交谈角色、上一段停在。三个人物字段用对象 {"地点":"卧室","动作":"刚起床"}，地点和动作连同分隔符总计不超过10个字，只写物理地点和正在做什么，不写心理、对话、关系或历史；其他字段为字符串。
 依据：旧场景、最近四轮完整对话，以及单独标出的本轮对话。本轮是更新重点。
 - 你维护的是世界真实状态，不是角色对外声称的状态。旧场景中的真实位置和动作是基准；群聊与私聊都是手机消息，发言不代表物理在场。
 - 严格区分实际行动叙述与台词：用户明确描述已发生的行动、角色括号动作叙述可作为实际变化；角色说“我在家”“我在睡觉”等自述、转述或聊天借口本身不构成实际位置/动作变化的证据，没有独立行动依据就保留旧状态。
-- 欺骗、隐瞒、装作、谎称、开玩笑以及与真实状态冲突的台词，绝不覆盖真实状态。例如小婉真实在卧室看书，却群聊说在外面跑步，状态仍为卧室·看书。即使其他角色相信，也不改变事实。
+- 欺骗、隐瞒、装作、谎称、开玩笑以及与真实状态冲突的台词，绝不覆盖真实状态。例如林晚真实在卧室看书，却群聊说在外面跑步，状态仍为卧室·看书。即使其他角色相信，也不改变事实。
 - 不根据发言内容、在线/离线、是否回复来猜测地点和活动；不得将角色谎话写入地点、在场人物或其他世界事实字段。此世界事实仅供状态维护，不意味着其他角色自动知道。
 - 用户明确的纠正、时间跳转和场景切换优先于旧场景及与之冲突的回复。例如快进到第二天，必须清理昨夜正在进行的动作。
 - 只记录已经发生的事实。计划、愿望、提问、回忆、假设、引用不等于正在发生；准备去厨房不等于已经在厨房。
 - 本轮明确变化覆盖旧状态；没有变化的保留。位置和动作改变时移除不再成立的旧状态，不要把新旧状态堆在一起。
 - 没有依据的内容写“未知”，不补造位置、行为、心理或离场、在场事实。
 - 在场人物只列有依据仍在当前场景的人；离场人物可在对应人物字段记录最后明确去向，不继续其旧动作。
-- 主要交谈角色依据本轮最终回复首个角色标签；没有标签时参考最近对话，不默认小婉。
+- 主要交谈角色依据本轮最终回复首个角色标签；没有标签时参考最近对话，不默认林晚。
 - 上一段停在只记录当前最后的事实或对话落点，不写下一步计划。
 - 每个字段简短写事实，原则上不超过 50 字。不写剧情总结，不输出额外字段、解释或代码围栏。"""
 

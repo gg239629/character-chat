@@ -32,7 +32,7 @@ def main():
                 async def scenario():
                     with role_actions.window('owner','default','group'):
                         first=chat_inbox.accept(server.ChatIn(request_id='first-topic',messages=[{
-                            'role':'user','content':'小研，周末去科学馆吧，请你先说说想法。'}]))
+                            'role':'user','content':'乔一，周末去科学馆吧，请你先说说想法。'}]))
                     original=server.make_client;second=None;interrupted=False
                     def make(cfg):
                         real=original(cfg)
@@ -48,7 +48,7 @@ def main():
                                         # Execute at the moment a real model is replying.
                                         with role_actions.window('owner','default','group'):
                                             second=chat_inbox.accept(server.ChatIn(request_id='interruption',messages=[{
-                                                'role':'user','content':'小研，先别聊科学馆了，改去蓝桥公园。请简短确认最终地点是哪里。'}]))
+                                                'role':'user','content':'乔一，先别聊科学馆了，改去蓝桥公园。请简短确认最终地点是哪里。'}]))
                                     yield chunk
                             return chunks()
                         return S(chat=S(completions=S(create=create)),close=real.close)

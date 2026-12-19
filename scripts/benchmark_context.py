@@ -128,7 +128,7 @@ def main():
                         '取消' in reply and not any(word in reply for word in ('没有取消', '没收到取消', '不确定'))
                     ) if index == len(transcript) - 1 else 'Q7M9' in reply.upper()
                 result['turns'].append(record)
-                chat_history.append(str(index), 1, 'assistant', scripted_reply, '小婉')
+                chat_history.append(str(index), 1, 'assistant', scripted_reply, '林晚')
                 print(f'{args.layout} turn {index}: {record["input_tokens"]} input, {record["cached_input_tokens"]} cached', flush=True)
             model_usage.flush(force=True)
             report = model_usage.report('benchmark')

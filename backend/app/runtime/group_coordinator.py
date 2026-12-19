@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+from backend.app.characters.role_routing import NAME_PATTERN, LABEL, canonical_name
 from contextvars import ContextVar
 from pydantic import BaseModel,Field
 from backend.app.characters import actors
@@ -84,7 +85,7 @@ async def plan(messages,configs):
     state=discussion_state.get()
     if state and messages:
         latest=messages[-1]
-        body=re.sub(r'^\s*小[婉研柳][：:]','',latest.get('content','')).strip()
+        body=re.sub(rf'^\s*(?:{NAME_PATTERN})[：:]','',latest.get('content','')).strip()
         # Only explicit direct questions qualify; indirect mentions still use the coordinator.
         addressed=next((role for role,name in actors.ROLES.items() if re.match(r'^'+name+r'[，,:：\s]',body)),None)
         if addressed and re.search(r'[?？]|你呢|你觉得|你看|几点|怎么|为什么|好吗|行吗|吗[。！!]?$',body):
@@ -108,9 +109,9 @@ async def plan(messages,configs):
     said={role:[] for role in actors.ROLES}
     for message in messages[-20:]:
         if message.get('role')!='assistant':continue
-        match=re.match(r'^\s*(小婉|小研|小柳)[：:]',message.get('content',''))
+        match=LABEL.match(message.get('content',''))
         if not match:continue
-        role=next(r for r,n in actors.ROLES.items() if n==match[1])
+        role=next(r for r,n in actors.ROLES.items() if n==canonical_name(match[1]))
         spoken=re.sub(r'[（(][^（）()]*[）)]','',message['content'][match.end():]).strip()
         if spoken:said[role].append(spoken[:100])
     context['already_said']={r:items[-2:] for r,items in said.items() if items}
@@ -121,7 +122,7 @@ async def plan(messages,configs):
             '你是微信群聊公开调度者，只安排候选角色和顺序，不写台词、不猜私聊秘密。'
             '依公开话题、已发言内容、公开性格及自然接话需要选择0至3个不同角色。'
             '点名不是强制回答，群体提问也不代表必须三人发言。没有合适回应可以空数组。'
-            '不能按固定名单轮流，优先与当前话题和前面发言相关的人。'
+            '同伴刚向用户提问时，通常停下来等用户回应，不再派人追加问题。不能按固定名单轮流，优先与当前话题相关的人。'
             '这是动态接话，每条实际发言后都会重新判断；order只表示此刻谁最想接下一句，不是本轮固定名单。'
             '重点看最后一条消息说给谁、是否提问、邀请、反驳或需要回应。角色可以回应另一角色，不必每句都答用户。'
             'topic只是开场背景，already_said是已说内容；不能反复提名角色重答开场问题或换词重报状态。'

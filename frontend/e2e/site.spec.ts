@@ -3,7 +3,7 @@ test.beforeEach(async({page})=>{await page.request.post('/api/auth/login',{data:
 async function closeGuide(page:import('@playwright/test').Page){await expect(page.locator('.story')).toHaveCount(4);const guide=page.getByRole('button',{name:'知道了'});if(await guide.isVisible())await guide.click();}
 test('homepage and chat settings inherit models without losing controls',async({page})=>{
  await page.goto('/');await closeGuide(page);await expect(page.locator('.story')).toHaveCount(4);
- await page.locator('.story').filter({hasText:'小研'}).first().click();await expect(page.getByRole('button',{name:'发送',exact:true})).toBeVisible();
+ await page.locator('.story').filter({hasText:'乔一'}).first().click();await expect(page.getByRole('button',{name:'发送',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'设置',exact:true}).click();const modal=page.getByRole('dialog');
  const inherit=modal.getByRole('switch',{name:'使用主页默认模型'});await expect(inherit).toBeChecked();
  await expect(modal.getByLabel('接口地址')).toBeDisabled();await inherit.uncheck();await expect(modal.getByLabel('接口地址')).toBeEnabled();
@@ -69,7 +69,7 @@ test('companion scenarios open a real channel and manual evidence survives reloa
   await page.getByRole('button', { name: '我的伙伴', exact: true }).click();
   await expect(page.locator('.companion-card')).toHaveCount(3);
   await page.screenshot({ path: '../.test-tmp/companion-agents-desktop.png', fullPage: true });
-  await page.getByRole('link', { name: '调整人设' }).first().click();
+  await page.getByRole('link', { name: '聊天偏好' }).first().click();
   await expect(page.getByRole('dialog').getByLabel('伙伴人设与交流风格')).toBeVisible();
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   await page.goto('/');
@@ -114,7 +114,7 @@ test('companion scenarios open a real channel and manual evidence survives reloa
 test('private drafts survive topic links and IME confirmation without sending', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/');
-  await page.locator('.story').filter({ hasText: '小婉' }).last().click();
+  await page.locator('.story').filter({ hasText: '林晚' }).last().click();
   const editor = page.getByRole('textbox', { name: '输入消息' });
   await editor.fill('上周的照片还在吗');
   await editor.dispatchEvent('keydown', { key: 'Enter', isComposing: true });

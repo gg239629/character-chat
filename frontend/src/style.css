@@ -1188,32 +1188,6 @@ a.icon-button {
   max-width: 480px;
 }
 
-.welcome-prompts {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.prompt-chip {
-  width: 100%;
-  text-align: left;
-  padding: 10px 14px;
-  font-size: 13px;
-  line-height: 1.5;
-  background: var(--bg-subtle);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-}
-
-.prompt-chip:hover {
-  background: var(--bg-elevated);
-  border-color: var(--accent-border);
-  color: var(--text);
-}
-
 .message {
   display: flex;
   align-items: flex-start;
@@ -1308,7 +1282,8 @@ a.icon-button {
 
 .composer-box {
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
   background: var(--bg-surface);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
@@ -1324,23 +1299,17 @@ a.icon-button {
 .composer-box textarea {
   border: 0;
   background: transparent;
-  padding: 4px 4px 8px;
-  min-height: 44px;
+  padding: 7px 5px;
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  line-height: 24px;
   max-height: 180px;
   field-sizing: content;
 }
 
 .composer-box textarea:focus {
   outline: none;
-}
-
-.composer-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
 }
 
 .composer-actions {
@@ -1924,7 +1893,6 @@ a.icon-button {
 .welcome-avatar.welcome-group { width: auto; height: auto; background: transparent; box-shadow: none; overflow: visible; }
 .welcome-group .companion-portraits.large img { width: 66px; height: 83px; border-width: 4px; border-radius: 48% 48% 13px 13px; }
 .chat-welcome h2 { font-size: 24px; }
-.prompt-chip { background: #fff; border-radius: 10px; padding: 13px 14px; }
 .message-avatar { width: 42px; height: 42px; border-radius: 13px; }
 .message-body p { border-radius: 15px; box-shadow: 0 2px 5px rgba(56, 40, 76, .035); }
 .composer { background: #f6f7f5; }
@@ -2034,7 +2002,6 @@ a.icon-button {
   box-shadow: 0 4px 12px #194c4021;
 }
 .hero-action .companion-portraits img { width: 26px; height: 26px; border-width: 1.5px; }
-@media (pointer: coarse) { .keyboard-tip { display: none; } }
 .hero-copy small { display: block; margin-top: 24px; }
 .companion-portraits.large img, .companion-portraits.large img:nth-child(2), .companion-portraits.large img:nth-child(3) {
   width: clamp(68px, 7.6vw, 110px); height: clamp(95px, 10.5vw, 145px);
@@ -2117,7 +2084,6 @@ a.icon-button {
 .chat-welcome h2 { color: var(--text); font-size: 23px; }
 .welcome-avatar { border-radius: 50%; background: var(--accent); box-shadow: none; }
 .welcome-group .companion-portraits.large img { border-radius: 12px; }
-.prompt-chip { border-radius: 8px; font-size: 13px; }
 .message-body p { background: #fff; border-color: var(--line); box-shadow: none; }
 .mine .message-body p { background: #e7efe8; border-color: #d8e5da; }
 .message-avatar { border-radius: 50%; background: var(--bg-elevated); color: var(--text-secondary); }
@@ -2151,7 +2117,6 @@ a.icon-button {
   .nav-item { font-size: 11px; }
   .workbench-main { padding: 14px 12px 23px; gap: 21px; }
   .mobile-brand { display: block; }
-  .keyboard-tip { display: none; }
   .composer-box textarea { font-size: 16px; }
   .composer-box { padding: 8px 10px; }
   .message-body p { font-size: 15px; padding: 10px 13px; }

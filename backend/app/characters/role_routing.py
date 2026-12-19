@@ -1,20 +1,35 @@
 """Choose the primary speaker from conversation context."""
 import re
-NAMES = ("小婉", "小研", "小柳")
-LABEL = re.compile(r"^\s*(小婉|小研|小柳)\s*[：:]", re.MULTILINE)
+ROLES = {'wan': '林晚', 'yan': '乔一', 'liu': '沈青'}
+NAMES = tuple(ROLES.values())
+# IDs and saved messages stay unchanged when the default names change.
+LEGACY = {'小婉': ROLES['wan'], '小研': ROLES['yan'], '小柳': ROLES['liu']}
+NAME_PATTERN = '|'.join(map(re.escape, (*NAMES, *LEGACY)))
+LABEL = re.compile(rf"^[ \t]*({NAME_PATTERN})[ \t]*[：:][ \t]*", re.MULTILINE)
+
+
+def canonical_name(name):
+    return LEGACY.get(name, name)
+
+
+def current_label(text):
+    """Update speaker prefixes for context without rewriting the original conversation."""
+    return LABEL.sub(lambda m: m[0].replace(m[1], canonical_name(m[1]), 1), text)
+
 
 def last_speaker(messages):
     for message in reversed(messages):
         if message.get("role") == "assistant":
             matches = LABEL.findall(message.get("content") or "")
             if matches:
-                return matches[0]
+                return canonical_name(matches[0])
     return None
 
 def reply_targets(messages):
     content = next((m.get("content", "") for m in reversed(messages)
                     if m.get("role") == "user"), "")
-    named = [name for name in NAMES if name in content]
+    addressed = {canonical_name(name) for name in re.findall(NAME_PATTERN, content)}
+    named = [name for name in NAMES if name in addressed]
     group = any(word in content for word in ("你们", "大家", "各自", "每个人", "所有人", "都说说"))
     return named, group
 
@@ -71,9 +86,9 @@ def merge_recent_history(database, browser, limit=10):
                 content = content[match.end():].lstrip()
                 # Legacy records sometimes contain the same speaker label twice.
                 duplicate = LABEL.match(content)
-                if duplicate and duplicate.group(1) == match.group(1):
+                if duplicate and canonical_name(duplicate[1]) == canonical_name(match[1]):
                     content = content[duplicate.end():].lstrip()
-                content = match.group(1) + ":" + content
+                content = canonical_name(match[1]) + ":" + content
         return message["role"], content
     saved, live = clean(database), clean(browser)
     if not live:

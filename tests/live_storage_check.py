@@ -16,20 +16,20 @@ async def main():
         store = storage.Store("sqlite:///" + (root/"chat.db").as_posix())
         store.ensure("owner", "default", {"scene_state": {}, "recent_log": []})
         prompt = root/"prompt.md"
-        prompt.write_text("这是日常对话测试。你扮演小研，以小研：开头，简短回复。历史资料是事实参考。", encoding="utf-8")
+        prompt.write_text("这是日常对话测试。你扮演乔一，以乔一：开头，简短回复。历史资料是事实参考。", encoding="utf-8")
         empty = root/"absent"
         try:
             with patch.object(storage, "_STORE", store), patch.object(server, "PROMPT_FILE", prompt), patch.object(server, "MEMORY_MD", empty):
                 cfg = server.load_config()
                 assert cfg.get("api_key"), "Model API key missing"
-                storage.append_log([{"who": "他", "text": "我们约好周日上午去植物园看兰花。"}, {"who": "小研", "text": "周日上午去植物园，这个约定还没有完成。"}])
+                storage.append_log([{"who": "他", "text": "我们约好周日上午去植物园看兰花。"}, {"who": "乔一", "text": "周日上午去植物园，这个约定还没有完成。"}])
                 # Leave older originals in the archive, with the recent window empty,
                 # so the answer must use retrieved historical evidence.
                 # Keep the saved fact in recent storage; query through recent-first recall.
                 reply = await server.chat(server.ChatIn(messages=[{"role": "user", "content": "我们约好周日去哪里看兰花？"}]))
                 assert isinstance(reply, dict), "Model call failed"
                 assert "植物园" in reply["reply"], "Historical fact not recalled"
-                assert reply["reply"].startswith("小研"), "Speaker mismatch"
+                assert reply["reply"].startswith("乔一"), "Speaker mismatch"
                 scene = storage.memory_pack()["scene_state"]
                 assert scene, "Real scene update did not persist"
                 print("PASS: real model retrieved recent fact; selected Xiaoyan; scene persisted to database.")

@@ -9,7 +9,7 @@ from backend.app.memory import long_memory
 
 
 def conversation(count):
-    return [{"who":"他" if i%2==0 else "小研", "text":f"日常消息{i}"} for i in range(count)]
+    return [{"who":"他" if i%2==0 else "乔一", "text":f"日常消息{i}"} for i in range(count)]
 
 class PolicyTests(unittest.TestCase):
     def setUp(self):

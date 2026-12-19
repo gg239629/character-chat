@@ -49,7 +49,7 @@ class RoleMemoryTests(unittest.TestCase):
 
     def test_permissions_are_filtered_before_weighting_and_budget_is_bounded(self):
         chat_history.bootstrap()
-        for i in range(30):chat_history.append('public-'+str(i),0,'assistant','公共讨论植物园兰花'+str(i),'小研')
+        for i in range(30):chat_history.append('public-'+str(i),0,'assistant','公共讨论植物园兰花'+str(i),'乔一')
         for group in [True,False]:
             memory=role_memory.remember('owner','default','wan','私密密码-yan',group,budget=14000)
             text=json.dumps(memory,ensure_ascii=False)
@@ -71,7 +71,7 @@ class RoleMemoryTests(unittest.TestCase):
         self.assertNotIn('public_share',a)
         self.assertNotIn('public_share',b)
         with actors.role_scope('owner','default','wan'):
-            storage.write_document('pending_archive',[{'id':str(i),'who':'他' if i%2==0 else '小婉','text':'约好去植物园看兰花','saved_at':'2026-11-01T08:00:00+08:00','action_id':'linked-event'} for i in range(50)])
+            storage.write_document('pending_archive',[{'id':str(i),'who':'他' if i%2==0 else '林晚','text':'约好去植物园看兰花','saved_at':'2026-11-01T08:00:00+08:00','action_id':'linked-event'} for i in range(50)])
             fake=SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'summary':'私聊里约好去植物园看兰花，尚未出发。','facts':['约好去植物园看兰花。']},ensure_ascii=False)))])
             from unittest.mock import MagicMock
             model=MagicMock();model.__enter__.return_value=model;model.chat.completions.create.return_value=fake

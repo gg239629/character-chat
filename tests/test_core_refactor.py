@@ -33,15 +33,15 @@ class CoreTests(unittest.TestCase):
             self.assertNotIn('must rollback',json.dumps(storage.current_data()))
 
     def test_observed_actions_do_not_leak_and_hypotheses_do_not_become_events(self):
-        event_memory.capture('owner','default','yan',{'id':'real','role':'assistant','speaker':'小研','created_at':1,'content':'小研：（取出礼物，放下盒子）'})
-        event_memory.capture('owner','default','yan',{'id':'plan','role':'assistant','speaker':'小研','created_at':2,'content':'小研：（准备出门买礼物）'})
+        event_memory.capture('owner','default','yan',{'id':'real','role':'assistant','speaker':'乔一','created_at':1,'content':'乔一：（取出礼物，放下盒子）'})
+        event_memory.capture('owner','default','yan',{'id':'plan','role':'assistant','speaker':'乔一','created_at':2,'content':'乔一：（准备出门买礼物）'})
         own=event_memory.recall('owner','default','yan','礼物')
         self.assertEqual(len(own),1)
         self.assertEqual(own[0]['source_id'],'real')
         self.assertEqual(event_memory.recall('owner','default','liu','礼物'),[])
 
     def test_append_does_not_cancel_draft_but_explicit_topic_change_does(self):
-        self.assertFalse(message_service.cancels_draft([{'role':'user','content':'还有小柳呢','created_at':2}],1))
+        self.assertFalse(message_service.cancels_draft([{'role':'user','content':'还有沈青呢','created_at':2}],1))
         self.assertTrue(message_service.cancels_draft([{'role':'user','content':'先别聊这个，改聊周末','created_at':2}],1))
 
     def test_schema_versions_idempotent_and_history_preserved(self):

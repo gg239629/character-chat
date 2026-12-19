@@ -23,7 +23,7 @@ class VoiceTests(unittest.TestCase):
             storage.write_document('base_voice','user-liu-voice');storage.write_document('reply_mode','voice')
 
     def enqueue(self,request='one'):
-        return voices.enqueue(request,'liu',{0:{'name':'send_voice','arguments':json.dumps({'text':'小柳：（擦手）等我一下。（轻笑）','style':'亲切，稍慢，短暂停顿'})}},'发条语音')
+        return voices.enqueue(request,'liu',{0:{'name':'send_voice','arguments':json.dumps({'text':'沈青：（擦手）等我一下。（轻笑）','style':'亲切，稍慢，短暂停顿'})}},'发条语音')
 
     def test_tool_saves_message_before_audio_and_deduplicates_generation(self):
         self.configure();captured=[]
@@ -31,7 +31,7 @@ class VoiceTests(unittest.TestCase):
             captured.append(kwargs)
             self.assertFalse(any(t['function']['name']=='send_voice' for t in kwargs['tools']))
             async def chunks():
-                yield S(choices=[S(delta=S(content='小柳：（擦手）等我一下。'))])
+                yield S(choices=[S(delta=S(content='沈青：（擦手）等我一下。'))])
             return chunks()
         model=S(chat=S(completions=S(create=create)),close=AsyncMock())
         with TestClient(server.app) as client:
@@ -69,22 +69,22 @@ class VoiceTests(unittest.TestCase):
         with role_actions.window('owner','default','liu'):
             job=self.enqueue()
             self.assertEqual(job['status'],'draft');self.assertNotIn(job['id'],voices.due())
-            text=voices.attach(job,'小柳：等我一下。')
-            chat_history.append('one',1,'assistant',text,'小柳')
+            text=voices.attach(job,'沈青：等我一下。')
+            chat_history.append('one',1,'assistant',text,'沈青')
             self.assertEqual(self.enqueue()['id'],job['id'])
         with patch.object(speech_settings,'synthesize',new=AsyncMock(side_effect=RuntimeError('provider failed'))):voices.process(job['id'])
         self.assertEqual(voices.get('owner','default','liu',job['id'])['status'],'failed')
         with role_actions.window('owner','default','liu'):self.assertIn('等我一下。',chat_history.messages()[-1]['content'])
 
     def test_balanced_parentheses_are_not_spoken(self):
-        self.assertEqual(voices.spoken('小柳：（低头（擦手））等我一下。(笑)'),'等我一下。')
+        self.assertEqual(voices.spoken('沈青：（低头（擦手））等我一下。(笑)'),'等我一下。')
 
     def test_text_mode_keeps_reply_as_text_even_when_global_voice_is_enabled(self):
         self.configure()
         with role_actions.window('owner','default','liu'):storage.write_document('reply_mode','text')
         async def create(**kwargs):
             self.assertFalse(any(t['function']['name']=='send_voice' for t in kwargs['tools']))
-            async def chunks():yield S(choices=[S(delta=S(content='小柳：（擦手）等我一下。'))])
+            async def chunks():yield S(choices=[S(delta=S(content='沈青：（擦手）等我一下。'))])
             return chunks()
         model=S(chat=S(completions=S(create=create)),close=AsyncMock())
         with TestClient(server.app) as client:

@@ -45,7 +45,7 @@ def main():
                     state=chat_inbox.state(result['id'])
                     replies=[m['content'] for m in chat_history.messages() if m['role']=='assistant']
                 assert state['status']=='done','Model task did not finish'
-                assert any('植物园' in text and text.startswith('小研') for text in replies),'Cross-channel fact was not recalled'
+                assert any('植物园' in text and text.startswith('乔一') for text in replies),'Cross-channel fact was not recalled'
                 print('PASS real model: isolated MCP world -> shared character service -> LangGraph -> permitted group-memory recall -> durable reply')
                 token=access.principal.set(actor)
                 try:group=connector.submit('group','周末去植物园还是图书馆，你们自己接着商量，直接回应彼此就好。','live-group')

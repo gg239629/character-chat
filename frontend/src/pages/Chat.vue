@@ -9,7 +9,7 @@ import VoiceMessage from '../components/VoiceMessage.vue';
 import ChatSettings from '../components/ChatSettings.vue';
 import ContextInspector from '../components/ContextInspector.vue';
 import CompanionPortraits from '../components/CompanionPortraits.vue';
-import { companionScenarios, companionTopics } from '../companions';
+import { companionIntroductions, companionScenarios, companionTopics } from '../companions';
 import { messageVoice, voiceTranscript } from '../voices';
 import { messageImage, visibleMessageText, type ImageJob } from '../images';
 import { useEvents } from '../events';
@@ -18,6 +18,7 @@ import {
   names,
   formatChannelTitle,
   displaySpeakerName,
+  speakerPrefix,
   AGENT_ROLES,
   companionPortraits,
   type Channel,
@@ -69,29 +70,6 @@ function handleEnter(event: KeyboardEvent) {
   send();
 }
 
-const quickPrompts: Record<Channel, string[]> = {
-  group: [
-    '大家好，今天都过得怎么样？',
-    '周末想出去走走，大家一起帮我想想去哪儿吧。',
-    '今天有点堵得慌，能先听我说说吗？',
-  ],
-  wan: [
-    '今天有点累，想和你聊聊天。',
-    '有一件开心的小事，想分享给你。',
-    '还记得我上次和你说过的事情吗？',
-  ],
-  yan: [
-    '最近想找个新的兴趣爱好，你有什么想法？',
-    '帮我记住一件对我来说很重要的事。',
-    '我们随便聊聊吧，你想聊什么？',
-  ],
-  liu: [
-    '最近有件事让我有点犹豫，想听听你的看法。',
-    '帮我一起梳理一下明天的安排。',
-    '我想先听一个简短的建议，再慢慢聊。',
-  ],
-};
-
 let lastRead = '';
 let receiptPending = false;
 let stopped = false;
@@ -109,7 +87,7 @@ const isRunning = computed(() => sending.value > 0 || watchedRuns.size > 0);
 function rawSpeaker(message: Message) {
   return (
     message.speaker ||
-    message.content.match(/^(小婉|小研|小柳|Agent A · 小婉|Agent B · 小研|Agent C · 小柳)[：:]/)?.[1] ||
+    message.content.match(speakerPrefix)?.[1] ||
     ''
   );
 }
@@ -140,7 +118,8 @@ function body(message: Message) {
   return message.role === 'user'
     ? message.content
     : visibleMessageText(message.content)
-        .replace(/^(小婉|小研|小柳|Agent A · 小婉|Agent B · 小研|Agent C · 小柳|图片)[：:]\s*/, '')
+        .replace(speakerPrefix, '')
+        .replace(/^图片[：:]\s*/, '')
         .trim();
 }
 
@@ -230,7 +209,7 @@ async function send() {
     if (epoch === timeline.epoch) {
       const item = timeline.messages.find((m) => m.id === pending.id);
       if (item) item.id = result.message_id;
-      status.value = '已送达，伙伴正在回复';
+      status.value = '已发送';
       watchRun(result.id);
     }
   } catch (e) {
@@ -267,7 +246,7 @@ async function retry() {
     await api('/api/send/' + failedRun.value + '/retry', { method: 'POST' }, scope);
     watchRun(failedRun.value);
     failedRun.value = '';
-    status.value = '已重新排队';
+    status.value = '正在重试…';
   } catch (e) {
     status.value = (e as Error).message;
   }
@@ -463,9 +442,6 @@ onUnmounted(() => {
         <img v-if="profileAvatar" :src="profileAvatar" alt="" />
         <CompanionPortraits v-else-if="scope.channel === 'group'" :avatars="groupAvatars" />
         <span class="chat-title-name">{{ profile.title }}</span>
-        <span class="badge" :class="scope.channel === 'group' ? 'accent' : ''">
-          {{ scope.channel === 'group' ? '多人陪伴' : '私聊' }}
-        </span>
       </div>
 
       <div>
@@ -497,23 +473,8 @@ onUnmounted(() => {
             </div>
             <h2>{{ profile.title }}</h2>
             <p class="muted">
-              {{
-                scope.channel === 'group'
-                  ? '想说说心里话，还是听听大家的想法？'
-                  : '从分享一件小事开始。'
-              }}
+              {{ scope.channel === 'group' ? AGENT_ROLES.map(role => names[role]).join('、') : companionIntroductions[scope.channel].invitation }}
             </p>
-            <div class="welcome-prompts">
-              <button
-                v-for="prompt in quickPrompts[scope.channel]"
-                :key="prompt"
-                type="button"
-                class="prompt-chip"
-                @click="input = prompt"
-              >
-                {{ prompt }}
-              </button>
-            </div>
           </section>
 
           <article
@@ -588,25 +549,22 @@ onUnmounted(() => {
             </button>
           </div>
 
+          <div v-if="status || failedRun" class="composer-status" role="status">
+            <span>{{ status }}</span>
+            <IconButton v-if="failedRun" icon="refresh" label="重试" @click="retry" />
+          </div>
           <form class="composer-box" @submit.prevent="send">
             <textarea
               v-model="input"
               aria-label="输入消息"
-              :placeholder="scope.channel === 'group' ? '想和大家说点什么…' : `和${profile.title}说说心里话…`"
-              rows="2"
+              placeholder="写消息…"
+              rows="1"
               @keydown.enter.exact="handleEnter"
             />
-            <div class="composer-bar">
-              <div class="composer-status" role="status">
-                <span v-if="status">{{ status }}</span>
-                <span v-else class="keyboard-tip">Enter 发送 · Shift+Enter 换行</span>
-                <IconButton v-if="failedRun" icon="refresh" label="重试" @click="retry" />
-              </div>
-              <div class="composer-actions">
-                <IconButton icon="image" label="图片" @click="openImage" :busy="imageBusy" />
-                <IconButton icon="chat" label="回复建议" @click="suggest" :busy="suggesting" />
-                <IconButton icon="send" label="发送" type="submit" class="primary" :disabled="!input.trim()" />
-              </div>
+            <div class="composer-actions">
+              <IconButton icon="image" label="图片" @click="openImage" :busy="imageBusy" />
+              <IconButton icon="chat" label="回复建议" @click="suggest" :busy="suggesting" />
+              <IconButton icon="send" label="发送" type="submit" class="primary" :disabled="!input.trim()" />
             </div>
           </form>
         </section>

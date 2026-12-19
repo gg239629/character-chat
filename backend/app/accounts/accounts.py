@@ -73,7 +73,7 @@ def register(name,password):
         db.add(Account(name=name,user_id=user,password_hash=salt+':'+password_hash(password,salt)))
         db.add(storage.User(id=user))
         from backend.app.world import realtime_world
-        db.add(storage.Conversation(id=root_id(user),user_id=user,data={'title':'大家一起','recent_log':[],
+        db.add(storage.Conversation(id=root_id(user),user_id=user,data={'title':'靠窗那桌','recent_log':[],
             'initiative_enabled':False,**realtime_world.fresh_scene()},version=0))
         try:db.flush();db.commit()
         except IntegrityError:raise ValueError('用户名已被使用')

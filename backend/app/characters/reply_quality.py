@@ -1,10 +1,11 @@
 """Stop repeated dialogue without an extra model call or a fixed speaker count."""
+from backend.app.characters.role_routing import NAME_PATTERN
 import re
 from difflib import SequenceMatcher
 
 
 def normalized(text):
-    text=re.sub(r'^\s*小[婉研柳][：:]','',text)
+    text=re.sub(rf'^\s*(?:{NAME_PATTERN})[：:]','',text)
     return re.sub(r'[\s，。！？、,.!?…—～~；;：:（）()]','',text)
 
 
@@ -17,14 +18,14 @@ def redundant(text,previous):
         if body==old:return True
         if len(body)>=16 and len(old)>=16:
             # Different numbers, questions and named recipients may carry new content.
-            if re.findall(r'\d+|小婉|小研|小柳|[?？]',text)!=re.findall(r'\d+|小婉|小研|小柳|[?？]',earlier):continue
+            if re.findall(rf'\d+|{NAME_PATTERN}|[?？]',text)!=re.findall(rf'\d+|{NAME_PATTERN}|[?？]',earlier):continue
             if SequenceMatcher(None,body,old,autojunk=False).ratio()>=.86:return True
     return False
 
 
 def trim_repeated(text,history):
     """Remove same-speaker repeated clauses; keep new actions, questions and facts."""
-    match=re.match(r'^\s*(小[婉研柳])[：:]',text)
+    match=re.match(rf'^\s*({NAME_PATTERN})[：:]',text)
     if not match:return text
     name=match[1]
     start=next((i+1 for i in range(len(history)-1,-1,-1) if history[i].get('role')=='user'),0)
@@ -33,7 +34,7 @@ def trim_repeated(text,history):
     def clauses(body):
         return [c.strip() for c in re.split(r'(?<=[。！？!?])|\n+',re.sub(r'[（(][^（）()]*[）)]','',body)) if c.strip()]
     canonical=lambda s:re.sub(r'[呢呀啊啦]$','',normalized(s))
-    old=[canonical(c) for e in earlier for c in clauses(re.sub(r'^小[婉研柳][：:]','',e))]
+    old=[canonical(c) for e in earlier for c in clauses(re.sub(rf'^(?:{NAME_PATTERN})[：:]','',e))]
     body=text[match.end():];kept=[];removed=False
     # Action paragraphs are retained intact: repetition of speech does not undo an action.
     for part in re.split(r'([（(][^（）()]*[）)])',body):
@@ -44,7 +45,7 @@ def trim_repeated(text,history):
             if '?' in clause or '？' in clause:kept.append(clause);continue
             def same(previous):
                 # Preserve changed quantities, names and negation.
-                signature=lambda s:re.findall(r'\d+|[一二三四五六七八九十]+|小婉|小研|小柳|没|不|已经|还',s)
+                signature=lambda s:re.findall(rf'\d+|[一二三四五六七八九十]+|{NAME_PATTERN}|没|不|已经|还',s)
                 return signature(value)==signature(previous) and (value==previous or
                     min(len(value),len(previous))>=5 and SequenceMatcher(None,value,previous,autojunk=False).ratio()>=.8)
             if not any(same(p) for p in old):kept.append(clause)

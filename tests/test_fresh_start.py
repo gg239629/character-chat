@@ -63,8 +63,8 @@ class FreshStartTests(unittest.TestCase):
             messages=json.loads(kwargs['messages'][1]['content'])['messages']
             events=[]
             for m in messages:
-                for role,name,evidence,status in [('yan','小研','走进厨房煮粥','厨房·煮粥'),
-                    ('wan','小婉','小婉在院子跑步','院子·跑步'),('liu','小柳','小柳在书房看书','书房·看书')]:
+                for role,name,evidence,status in [('yan','乔一','走进厨房煮粥','厨房·煮粥'),
+                    ('wan','林晚','林晚在院子跑步','院子·跑步'),('liu','沈青','沈青在书房看书','书房·看书')]:
                     if evidence in m['content']:
                         events.append({'source_id':m['source_id'],'actor':role,'evidence':evidence,'status':status})
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'events':events},ensure_ascii=False)))])
@@ -73,23 +73,23 @@ class FreshStartTests(unittest.TestCase):
         # Scene extraction resolves the group model, independent of the active channel.
         with patch.object(server, 'load_config', return_value=cfg), patch('openai.OpenAI', return_value=fake):
             with role_actions.window('owner','default','yan'):
-                server.update_scene_state([{'role':'assistant','content':'小研：（走进厨房煮粥）早饭喝粥'}])
+                server.update_scene_state([{'role':'assistant','content':'乔一：（走进厨房煮粥）早饭喝粥'}])
                 scene=server.displayed_scene()
-                self.assertEqual(scene['小研'],'厨房·煮粥')
-                self.assertEqual(scene['小婉'],seed);self.assertEqual(scene['小柳'],seed)
+                self.assertEqual(scene['乔一'],'厨房·煮粥')
+                self.assertEqual(scene['林晚'],seed);self.assertEqual(scene['沈青'],seed)
                 self.assertEqual(scene['地点'],'合租屋')
                 fake.chat.completions.create.assert_called_once()
             with role_actions.window('owner','default','group'):
-                server.update_scene_state([{'role':'user','content':'小婉在院子跑步，小柳在书房看书'}])
+                server.update_scene_state([{'role':'user','content':'林晚在院子跑步，沈青在书房看书'}])
                 scene=server.displayed_scene()
-                self.assertEqual(scene['小婉'],'院子·跑步');self.assertEqual(scene['小柳'],'书房·看书')
+                self.assertEqual(scene['林晚'],'院子·跑步');self.assertEqual(scene['沈青'],'书房·看书')
                 self.assertTrue(all(len(scene[name])<=10 for name in actors.ROLES.values()))
 
     def test_reject_long_labels_preserve_old_and_remove_static_old_history(self):
         self.assertEqual(scene_labels.label({'地点':'厨房','动作':'煮粥'}),'厨房·煮粥')
         self.assertEqual(scene_labels.label({'地点':'一个很长很长的地点','动作':'和别人说完昨天的事情'},'卧室·起床'),'卧室·起床')
         profile=('### 2.3 性格底色\n基础人设\n### 2.5 兴趣爱好\n兴趣设定\n'
-            '### 5.2 小研走过的路\n旧秘密\n## 5. 共同记忆\n旧历史\n## 8. 现成开场\n旧开场\n### 4.12 相处方式\n另一个人设')
+            '### 5.2 乔一走过的路\n旧秘密\n## 5. 共同记忆\n旧历史\n## 8. 现成开场\n旧开场\n### 4.12 相处方式\n另一个人设')
         filtered=scene_labels.fresh_profile(profile)
         self.assertIn('基础人设',filtered);self.assertIn('另一个人设',filtered)
         self.assertIn('兴趣设定',filtered)

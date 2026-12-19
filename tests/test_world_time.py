@@ -64,7 +64,7 @@ class WorldTimeTests(unittest.TestCase):
         seen=[]
         async def create(**kwargs):
             seen.append(json.dumps(kwargs['messages'],ensure_ascii=False))
-            async def chunks():yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content='小婉：晚上好。'))])
+            async def chunks():yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content='林晚：晚上好。'))])
             return chunks()
         async def close():pass
         model=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)),close=close)
@@ -96,11 +96,11 @@ class WorldTimeTests(unittest.TestCase):
         self.store.mutate('owner','default',lambda data:data.update(world_clock_revision=now))
         original=self.store.read('owner','default')['role_states']['yan']['status']
         fake=MagicMock();fake.__enter__.return_value=fake
-        fake.chat.completions.create.return_value=SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'时间':'早上','小研':{'地点':'卧室','动作':'起床'}})))])
+        fake.chat.completions.create.return_value=SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'时间':'早上','乔一':{'地点':'卧室','动作':'起床'}})))])
         with role_actions.window('owner','default','group'),patch('openai.OpenAI',return_value=fake):
             revision=server.scene_revision.set(now-1)
             try:server.update_scene_state([{'role':'user','content':'你好'}],cfg_override={'api_key':'fake','model':'test','base_url':''})
             finally:server.scene_revision.reset(revision)
             state=server.displayed_scene()
             self.assertEqual(state['时间'],self.store.read('owner','default')['realtime_clock']['minute'])
-            self.assertEqual(state['小研'],original)
+            self.assertEqual(state['乔一'],original)

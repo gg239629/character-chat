@@ -17,7 +17,7 @@ def main():
     cfg=server.load_config();assert not server.check_cfg(cfg),'Missing model configuration'
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);store=storage.Store('sqlite:///'+(root/'test.db').as_posix())
-        store.ensure('owner','default',{'recent_log':[],'scene_state':{'小研':'客厅·看书','小婉':'卧室·休息','小柳':'阳台·浇花'}})
+        store.ensure('owner','default',{'recent_log':[],'scene_state':{'乔一':'客厅·看书','林晚':'卧室·休息','沈青':'阳台·浇花'}})
         try:
             with patch.object(storage,'_STORE',store),patch.object(server,'load_config',return_value=cfg),patch.object(server,'MEMORY_MD',root/'absent'):
                 for actor,persona in [('yan','热情主动，喜欢分享读书感受，关心熟悉的人。'),('wan','慢热安静，有具体事情才联系，不为问候而问候。')]:

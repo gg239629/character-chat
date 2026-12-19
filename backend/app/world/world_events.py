@@ -1,4 +1,5 @@
 """Small witnessed physical facts and real delivery receipts, never shared private chat."""
+from backend.app.characters.role_routing import NAME_PATTERN
 import hashlib
 import re
 import time
@@ -148,4 +149,4 @@ def fake_delivery(text):
 
 
 def unsupported_handover(text):
-    return bool(re.search(r'说到了|转告到了|当面.{0,6}(?:说过|说了|转告了|告诉了)|(?:已经|刚才|刚刚).{0,6}(?:跟|向).{0,5}(?:小婉|小研|小柳|她).{0,4}说(?:了|过)',text))
+    return bool(re.search(rf'说到了|转告到了|当面.{{0,6}}(?:说过|说了|转告了|告诉了)|(?:已经|刚才|刚刚).{{0,6}}(?:跟|向).{{0,5}}(?:{NAME_PATTERN}|她).{{0,4}}说(?:了|过)',text))

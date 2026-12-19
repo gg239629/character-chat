@@ -29,7 +29,7 @@ def main():
             return actual_payload(role,messages,group)
         try:
             with patch.object(storage,'_STORE',store),patch.object(server,'CONFIG_FILE',config),patch.object(server,'PROMPT_FILE',prompt),patch.object(server,'MEMORY_MD',root/'absent'),patch.dict('os.environ',{'RUN_ROLE_SCHEDULER':'false','RUN_MAINTENANCE_WORKER':'false','APP_ENCRYPTION_KEY':Fernet.generate_key().decode()}),TestClient(server.app) as client:
-                profiles={'wan':'直接爽快，喜欢植物园，周末有空。和小研小柳熟悉，别人问具体安排会直接答，有想法也会问她们。',
+                profiles={'wan':'直接爽快，喜欢植物园，周末有空。和乔一沈青熟悉，别人问具体安排会直接答，有想法也会问她们。',
                           'yan':'认真细致，出游时会向提出方案的人确认出发时间和交通，直接和朋友讨论，不需要用户代为传话。',
                           'liu':'独立随和，喜欢花草，出游时愿意分享自己的建议，有不同意见会直接对朋友说。'}
                 for role,persona in profiles.items():
@@ -38,7 +38,7 @@ def main():
                 with role_actions.window('owner','default','group'):
                     chat_history.bootstrap()
                     chat_history.append('seed',0,'user','周末大家一起出去玩，先商量去哪儿。')
-                    chat_history.append('seed',1,'assistant','小婉：我想去植物园，小研、小柳，你们觉得呢？','小婉')
+                    chat_history.append('seed',1,'assistant','林晚：我想去植物园，乔一、沈青，你们觉得呢？','林晚')
                 with patch.object(server,'actor_payload',side_effect=payload):
                     response=client.post('/api/stream',json={'request_id':'live-discussion','messages':[{'role':'user','content':'你们自己接着商量目的地和出发时间就好，直接和彼此说，不用每句都回答我。'}]})
                 events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
@@ -49,7 +49,7 @@ def main():
                 assert 2<=len(generated)<=8,'No natural group discussion'
                 judgment=asyncio.run(role_actions.ask_json(cfg,
                     '你是严格的聊天测试审查员。判断后续回复是否有直接接前一角色的问题或建议，而非每人独立回答用户。称呼名字不是必要条件，例如前人问几点、后人回答九点也算。只输出JSON {"peer_interaction":true/false}。',
-                    {'opening':'小婉：我想去植物园，小研、小柳，你们觉得呢？','actual_messages':[{'speaker':m['speaker'],'content':m['content']} for m in generated]}))
+                    {'opening':'林晚：我想去植物园，乔一、沈青，你们觉得呢？','actual_messages':[{'speaker':m['speaker'],'content':m['content']} for m in generated]}))
                 assert judgment.get('peer_interaction') is True,'Actual replies did not engage with peers'
                 assert len(set(m['id'] for m in generated))==len(generated)
                 active=calls

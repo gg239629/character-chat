@@ -59,10 +59,10 @@ watch(() => [props.section, props.worldId, props.stories] as const, async ([sect
         <div class="companion-cover"><img :src="agent.avatar" :alt="agent.title" /></div>
         <div class="companion-card-copy">
           <h3>{{ agent.title }}</h3>
-          <p>{{ agent.caption }}</p>
+          <p>{{ agent.invitation }}</p>
           <div class="card-actions">
-            <RouterLink class="primary" :to="chatLink(agent.role)">开始私聊</RouterLink>
-            <RouterLink :to="chatLink(agent.role, '人物')">调整人设</RouterLink>
+            <RouterLink class="primary" :to="chatLink(agent.role)">发消息</RouterLink>
+            <RouterLink :to="chatLink(agent.role, '人物')">聊天偏好</RouterLink>
           </div>
         </div>
       </article>
@@ -70,10 +70,10 @@ watch(() => [props.section, props.worldId, props.stories] as const, async ([sect
     <p v-else class="muted empty">正在读取伙伴资料…</p>
     <article class="surface-card collaboration-card">
       <CompanionPortraits :avatars="Object.fromEntries(agents.map((agent) => [agent.role, agent.avatar]))" />
-      <div><h3>大家一起</h3><p class="muted">和三位伙伴一起聊聊。</p></div>
+      <div><h3>{{ formatChannelTitle('group', story?.title) }}</h3></div>
       <div v-if="story" class="card-actions">
         <RouterLink class="primary" :to="chatLink('group')">进入群聊</RouterLink>
-        <RouterLink :to="chatLink('group', '群聊')">目标模式设置</RouterLink>
+        <RouterLink :to="chatLink('group', '群聊')">群聊设置</RouterLink>
       </div>
     </article>
   </section>

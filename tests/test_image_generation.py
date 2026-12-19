@@ -103,7 +103,7 @@ class ImageTests(unittest.TestCase):
         with patch('openai.OpenAI',return_value=fake):images.process(job['id'])
         prompt=fake.images.generate.call_args.kwargs['prompt']
         self.assertNotIn('wan-only-private-secret',prompt)
-        self.assertIn('小柳',prompt)
+        self.assertIn('沈青',prompt)
 
     def test_reset_deletes_images_and_late_result_does_not_restore_them(self):
         self.configure();job=self.enqueue();fake=self.provider()
@@ -147,8 +147,8 @@ class ImageTests(unittest.TestCase):
             with self.assertRaises(ValueError):images.decode_image(S(b64_json=base64.b64encode(PNG).decode()),'')
 
     def test_image_descriptions_do_not_move_people_or_complete_real_world_actions(self):
-        records=[{'role':'user','content':'[生图请求] 小柳走进厨房煮面'},
-            {'role':'assistant','speaker':'小柳','content':'小柳：（走进厨房，盛好面）面好了。\n[[image:'+'a'*64+']]'}]
+        records=[{'role':'user','content':'[生图请求] 沈青走进厨房煮面'},
+            {'role':'assistant','speaker':'沈青','content':'沈青：（走进厨房，盛好面）面好了。\n[[image:'+'a'*64+']]'}]
         with role_actions.window('owner','default','liu'),patch('openai.OpenAI') as provider:
             server.update_scene_state(records)
             provider.assert_not_called()

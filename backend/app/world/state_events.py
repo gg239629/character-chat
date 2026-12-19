@@ -3,6 +3,7 @@
 Raw evidence is immutable; current state is a projection, never a second history.
 Visibility is assigned by the server, not by the extraction model.
 """
+from backend.app.characters.role_routing import NAME_PATTERN
 import copy
 import hashlib
 import json
@@ -210,7 +211,7 @@ def candidates(messages,channel):
     for m in messages:
         text=m.get('content','')
         if text.startswith('[生图请求]') or re.search(r'\[\[image:[0-9a-f]{64}\]\]',text):continue
-        if action_texts(m) or (m.get('role')=='user' and re.search(r'小婉|小研|小柳|我们|咱俩|咱们|我(?:现在|已经)?在|你(?:现在|已经|刚)?(?:在|到了|坐|站|走|回)',m.get('content',''))):
+        if action_texts(m) or (m.get('role')=='user' and re.search(rf'{NAME_PATTERN}|我们|咱俩|咱们|我(?:现在|已经)?在|你(?:现在|已经|刚)?(?:在|到了|坐|站|走|回)',m.get('content',''))):
             result.append(m)
     return result
 
@@ -229,7 +230,7 @@ EXTRACTION_SYSTEM='''你是世界状态证据提取器。只提取本批原文�
 def location_supported(record,place,evidence):
     if place in evidence:return True
     if record.get('role')!='assistant' or not action_texts(record):return False
-    text=re.sub(r'^\s*小[婉研柳][：:]\s*','',record.get('content',''))
+    text=re.sub(rf'^\s*(?:{NAME_PATTERN})[：:]\s*','',record.get('content',''))
     # A direct current-location answer is corroborated by actual action in the
     # same message. Quoted reports, plans and plain unsupported speech stay out.
     from backend.app.world.continuity import is_plan
