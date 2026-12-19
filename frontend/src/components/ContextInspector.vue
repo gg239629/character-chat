@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { companionIntroductions } from '../companions';
 import IconButton from './IconButton.vue';
 import type { Scope } from '../api';
 import { names, AGENT_ROLES, companionPortraits } from '../types';
@@ -11,7 +12,6 @@ const props = defineProps<{
   hasFailure: boolean;
   lastSpeakerName: string;
   avatars: Record<string, string>;
-  sceneState: Record<string, string>;
 }>();
 
 const emit = defineEmits<{ close: []; openSettings: [tab: string] }>();
@@ -37,10 +37,9 @@ const members = computed(() => props.scope.channel === 'group' ? AGENT_ROLES : A
           <h4>聊天中的伙伴 <small>{{ members.length }} 位</small></h4>
           <div v-for="role in members" :key="role" class="inspector-member">
             <img :src="avatars[names[role]] || companionPortraits[role]" :alt="names[role]" />
-            <div><strong>{{ names[role] }}</strong><small>{{ sceneState[names[role]] && sceneState[names[role]] !== '未知' ? sceneState[names[role]] : '暂无场景活动记录' }}</small></div>
+            <div><strong>{{ names[role] }}</strong><small>{{ companionIntroductions[role].caption }}</small></div>
             <span v-if="lastSpeakerName === names[role]" class="badge accent">最近发言</span>
           </div>
-          <small v-if="members.some(role => sceneState[names[role]] && sceneState[names[role]] !== '未知')">最近的模拟活动</small>
         </section>
         <section class="inspector-card">
           <h4>本次聊天</h4>

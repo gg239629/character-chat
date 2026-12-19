@@ -12,6 +12,7 @@ from sqlalchemy import String, Float, JSON, select, update, func, or_
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from backend.app.characters import actors
+from backend.app.characters.actor_instructions import ONLINE_BOUNDARY
 from backend.app.conversations import chat_history
 from backend.app.infrastructure import storage
 from backend.app.infrastructure import model_usage
@@ -276,13 +277,13 @@ async def requested(actor, target, messages, source):
                     result['detail']={**result['detail'],'delivery_report':report}
                     if destination=='group':result['detail']['delivery_report']=action_contract.result_text(name,destination,contact.status if contact else None)
                 return result
-    system=(f'你只扮演{actors.ROLES[actor]}。用户可能请求你向另一个聊天窗口发消息，你根据性格、关系和保密态度自主决定。'
+    system=(f'你只扮演{actors.ROLES[actor]}。{ONLINE_BOUNDARY}用户可能请求你向另一个聊天窗口发消息，你根据性格、关系和保密态度自主决定。'
         '仅当当前用户明确要求跨会话发送才可send/later；用户只询问能力、引用别人说的话或提到群聊应ask/none。'
         '拒绝用refuse，需要明确发送内容用ask。不能为了迎合用户强行接受。'
         '只能转述当前用户授权公开的最少内容；不透露其他私密经历。可以拒绝，不能虚构已执行。'
-        '必须结合本窗口前文理解指代和日常发送内容。“发到群里去”接着前面说饭好了，或“你叫他们吃饭呀”，就是发简短吃饭通知，不需要用户逐字给原文。'
+        '必须结合本窗口前文理解指代和日常发送内容。用户在谈到周末改期后说“发到群里去”，就是发简短改期通知，不需要用户逐字给原文。'
         '用户说“怎么不发群里”“没看见你发”“再发一下”且前文已有发送任务，是检查或纠正实际发送；不要把它误判为泛泛询问能力。'
-        '私人感情、秘密和未经授权的细节仍不得转发，吃饭等明确指定的普通通知只发必要一句。'
+        '私人感情、秘密和未经授权的细节仍不得转发，改期等明确指定的普通通知只发必要一句。'
         '不扮演网络故障、转圈、信号差或假装点击发送；只有系统真正投递才知道成功，工具结果之前不能声称发了。'
         '输出JSON：decision(send/refuse/ask/later/none)、message(目标聊天台词)、reply(对用户的私聊答复)、'
         'reason、delay_minutes。send时reply不能声称已经发送，系统执行后再确认；later须有明确内容与延迟。'

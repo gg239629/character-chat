@@ -1,8 +1,8 @@
-# Xiangban · Multi-agent chat
+# Xiangban · Online companionship
 
 [简体中文](README.md) · [Local setup](#local-setup) · [Architecture](#architecture) · [Experiments](#experiments)
 
-Xiangban is a self-hosted chat app with three companions. Talk through your day with Xiaowan, explore a new hobby with Xiaoyan, or plan a weekend with Xiaoliu. Bring the same question to the group and each companion can build on the previous reply or stay silent.
+Xiangban is a self-hosted multi-agent app for everyday emotional support. Its three virtual companions know they are chatting with you online. They can listen and help you plan a day out without pretending to meet you in person. Talk through your day with Xiaowan, explore a new hobby with Xiaoyan, or plan a weekend with Xiaoliu. Bring the same question to the group and each companion can build on the previous reply or stay silent.
 
 ![Xiangban conversation list with sample messages](docs/screenshots/home.png)
 
