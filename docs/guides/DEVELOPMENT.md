@@ -44,6 +44,6 @@ Windows 默认使用 Edge，若使用 Chrome，先在 PowerShell 执行 `$env:CO
 
 - [会话与导航](../../frontend/e2e/site.spec.ts)覆盖注册、登录、消息同步、私聊草稿、输入法和窄屏布局。
 - [目标讨论](../../frontend/e2e/goals.spec.ts)、[图片](../../frontend/e2e/images.spec.ts)和[语音](../../frontend/e2e/voices.spec.ts)检查配置与交互。
-- [GitHub Actions](../../.github/workflows/checks.yml)在主分支推送和拉取请求时执行前端单测、构建和选定的后端回归。浏览器回归单独执行。
+- [GitHub Actions](../../.github/workflows/checks.yml)在涉及代码的拉取请求中执行前端单测、构建和选定的后端回归。仅改文档、角色文本、样式或静态资源时跳过。直接推送主分支时，较大改动可从 Actions → Checks → Run workflow 手动触发。浏览器回归与召回基准单独执行。
 
 测试产物位于 `.test-tmp/`。提交演示图前请使用独立账号和示例消息，检查是否有个人信息、接口地址或密钥。

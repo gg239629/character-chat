@@ -293,7 +293,7 @@ onUnmounted(() => {
             </div>
             <div class="scenario-grid">
               <RouterLink v-for="scenario in companionTopics" :key="scenario.id" class="scenario-link" :to="{ path: '/chat', query: { conversation: primaryStory.id, channel: scenario.channel, topic: scenario.id } }">
-                <span class="scenario-icon" :class="scenario.id"><Icon :name="scenario.id === 'daily' ? 'chat' : scenario.id === 'plan' ? 'calendar' : 'book'" :size="20" /></span>
+                <span class="scenario-icon" :class="scenario.id"><Icon :name="scenario.id === 'daily' ? 'chat' : scenario.id === 'plan' ? 'heart' : 'book'" :size="20" /></span>
                 <span><strong>{{ scenario.title }}</strong><small>{{ formatChannelTitle(scenario.channel, primaryStory.channels?.[scenario.channel]?.title) }}</small></span>
                 <Icon name="next" :size="16" />
               </RouterLink>

@@ -53,7 +53,6 @@ const suggesting = ref(false);
 const options = ref<string[]>([]);
 const profile = ref<Profile>({ title: names[scope.channel], avatar: '' });
 const avatars = ref<Record<string, string>>({});
-const sceneState = ref<Record<string, string>>({});
 const groupAvatars = computed(() => Object.fromEntries(AGENT_ROLES.map((role) => [role, avatars.value[names[role]]])));
 const profileAvatar = computed(() => profile.value.display_avatar || profile.value.avatar || (scope.channel === 'group' ? '' : avatars.value[names[scope.channel]] || companionPortraits[scope.channel]));
 const selectedScenario = companionScenarios.find((item) => item.id === route.query.scenario && item.channel === scope.channel);
@@ -74,7 +73,7 @@ const quickPrompts: Record<Channel, string[]> = {
   group: [
     '大家好，今天都过得怎么样？',
     '周末想出去走走，大家一起帮我想想去哪儿吧。',
-    '我们之前聊过哪些想一起做的事情？',
+    '今天有点堵得慌，能先听我说说吗？',
   ],
   wan: [
     '今天有点累，想和你聊聊天。',
@@ -194,9 +193,8 @@ async function poll(initial = false) {
 
 async function refresh() {
   try {
-    const info = await api<{ role_avatars: Record<string, string>; scene_state: Record<string, string> }>('/api/info?details=false', {}, scope);
+    const info = await api<{ role_avatars: Record<string, string> }>('/api/info?details=false', {}, scope);
     avatars.value = info.role_avatars;
-    sceneState.value = info.scene_state || {};
     const loaded = await api<Profile>('/api/conversation/profile', {}, scope);
     profile.value = { ...loaded, title: formatChannelTitle(scope.channel, loaded.title) };
     document.title = profile.value.title + ' · 相伴';
@@ -501,7 +499,7 @@ onUnmounted(() => {
             <p class="muted">
               {{
                 scope.channel === 'group'
-                  ? '聊聊日常，或一起商量接下来的计划。'
+                  ? '想说说心里话，还是听听大家的想法？'
                   : '从分享一件小事开始。'
               }}
             </p>
@@ -622,7 +620,6 @@ onUnmounted(() => {
         :has-failure="!!failedRun"
         :last-speaker-name="lastSpeakerName"
         :avatars="avatars"
-        :scene-state="sceneState"
         @close="setInspector(false)"
         @open-settings="openSettings"
       />

@@ -141,7 +141,7 @@ def build_prompt_parts(role: str | None = None, *, query: str | None = None) -> 
 
     if services.world().shared_world_data().get('memory_reset_at'):
         dynamic.append('这是已重置的新故事，从当前现实时间重新开始。数据库里的旧聊天、场景和关系进展不作为已经发生过的事；'
-                       '角色档案里的性格、身体设定、关系背景和共同经历照旧有效，可以当作她记得的事来引用。')
+                       '保留角色的性格和交流偏好，不把角色设定当作与用户共同经历过的现实事件。')
     shared = services.prompts().read_text(services.prompts().MEMORY_MD).strip()
     own = services.prompts().read_text(services.prompts().personal_memory(role)).strip() if role else ''
     if query is None:
@@ -376,7 +376,7 @@ def actor_payload(role, messages, group):
         facts,history,communication=actor_context.build(user,world['id'],role,query,current_context)
         required=[
             {'role':'system','content':'当前事实与明确设定：'+json.dumps(facts,ensure_ascii=False,separators=(',',':'))+
-             '\n本人状态和recent_actions来自所有本人参与窗口的共享事实；它们比当前窗口旧消息更新时，不能继续沿用旧动作。记得自己的动作不等于可以公开私聊内容。\n时间以当前事实为准。stale仅表示最后观察可能过时，不证明活动完成或位置改变；未知保持未知。'}]
+             '\n人物位置、活动和recent_actions只记录对话场景，不能据此声称自己在现场、知道用户在哪里或亲眼见到对方。私聊内容仍须保密。\n时间以当前事实为准。stale仅表示最后观察可能过时，不证明活动完成或位置改变；未知保持未知。'}]
         if communication:
             required.append({'role':'system','content':'真实通信执行结果（sent仅证明投递，不证明已读、回复或新请求已执行）：'+json.dumps(communication,ensure_ascii=False,separators=(',',':'))})
         if receipt_fact:required.append({'role':'system','content':'已核实的通信事实，用本人自然口吻回答：'+receipt_fact})
@@ -430,8 +430,8 @@ def actor_payload(role, messages, group):
         if used:
             payload.append({'role':'system','content':
                 '你最近几轮已经说过的话：「'+'」「'.join(used)+'」。'
-                '本轮一个字都不许重复这些句子，也不许换个语气把同一句再说一遍；'
-                '换新的动作、新的身体感受、新的内容，不要用口头禅填满回复。'})
+                '避免机械重复。如果对方仍在讲同一件事，回应这次多说的细节。'
+                '不靠虚构动作或口头禅填充对话。'})
         return cfg, context_budget.token_payload(prefix, history_messages, payload, active, count,
                                                  context_limit, required=required)
 
@@ -644,7 +644,7 @@ async def chat_stream(body: ChatIn):
                     if world_events.unsupported_handover(text):
                         text=name+'：我还没有通过实际通信把这件事转达给对方，不能算已经说到了。'
                     if world_events.meal_conflict(text,facts):
-                        meal=facts['meal'];text=name+'：'+meal['cook']+'已经把'+meal['food']+'做好了。'
+                        text=name+'：之前聊到的饭菜，我没法确认现在的情况。'
                     if group:
                         from backend.app.characters import reply_quality
                         text=reply_quality.trim_repeated(text,history)

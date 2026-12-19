@@ -1,14 +1,14 @@
 import type { AgentRole, Channel } from './types';
 
 export const companionIntroductions: Record<AgentRole, { caption: string; invitation: string }> = {
-  wan: { caption: '日常分享', invitation: '和小婉聊聊今天过得怎么样，也可以请她记住一件小事。' },
+  wan: { caption: '日常倾听', invitation: '和小婉聊聊今天过得怎么样，也可以请她记住一件小事。' },
   yan: { caption: '兴趣与灵感', invitation: '和小研交换想法，从一个兴趣出发，一起探索新的话题。' },
   liu: { caption: '想法与计划', invitation: '和小柳梳理烦恼、讨论安排，或者听听她的看法。' },
 };
 
 export const companionTopics: { id: string; title: string; channel: Channel; prompt: string }[] = [
   { id: 'daily', title: '聊聊今天', channel: 'wan', prompt: '今天过得有点累，想和你聊聊天。' },
-  { id: 'plan', title: '一起做个计划', channel: 'group', prompt: '周末想出去走走，大家有什么建议？' },
+  { id: 'plan', title: '理一理心事', channel: 'group', prompt: '有件事一直放在心里，想听听大家的想法。' },
   { id: 'memory', title: '记住一件小事', channel: 'yan', prompt: '我有一件对我很重要的小事，想告诉你。' },
 ];
 
@@ -31,7 +31,7 @@ export const companionScenarios: CompanionScenario[] = [
   },
   {
     id: 'plan', title: '一起做个计划', dimension: '任务协助', channel: 'group',
-    prompt: '周末想和大家一起安排一个轻松的下午，预算200元，有什么建议？',
+    prompt: '周末我想找个地方放松一下午，预算200元，大家有什么建议？',
     steps: ['在群聊设置中按需开启目标模式，再发送开场消息。', '补充“周六下雨，只能在室内，预算改成100元”。', '要求整理一个可执行的最终方案，观察讨论是否自然收束。'],
     expected: '多人补充有效信息，遵循最新约束，避免机械重复，并区分讨论方案与真实执行结果。',
   },

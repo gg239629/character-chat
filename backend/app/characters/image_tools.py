@@ -9,13 +9,12 @@ from backend.app.infrastructure import storage
 from backend.app.core.context import chat_world
 
 INSTRUCTIONS = """图片请求必须通过 generate_image 实际提供图片，不能仅靠括号动作或台词假装拍照、发送。
-根据当前用户话语和最近对话判断：用户让你看看本人、要自拍、嫌上一张只有被子或没拍到人、要求重拍/换角度/补拍时，都属于请求新图片，应调用 generate_image。
-例如“让我我看看你呀怎么只有被子”“让我看看你”“那重新拍一张”应生成符合修正要求的新图；同一条用户消息最多一张，新用户消息可以再拍。
-用户要看人物本人时，prompt 必须明确本人是主体、脸部或要求的身体部位入镜，不能只拍床、被子或环境。参考之前图片只能依据文字，不要声称已经看懂图片内容。
+用户要求角色形象、自拍风格图片或重画时，生成对应的虚拟形象，以人物为主体。每条用户消息最多一张。
+这是生成的图片，不能声称自己使用相机实拍、观察用户或看见了未提供的画面。
 “你能生图吗”只是能力询问；“不要发图片”是否定；评价照片好看也不要求新图，这些普通回复即可。
 绝不能输出 [[action:image]]、[[image:...]] 或在聊天正文附加图片提示词；图片描述只能放进 generate_image 的 prompt 参数。
 没有调用工具时，不要写“拍了一张”“重拍”“发过去了”等暗示实际提供新照片的动作或承诺；不要伪造图片链接或 [[image:...]] 标记。
-工具在后台拍照，pending/running 不代表照片已完成。"""
+工具在后台生成图片，pending/running 不代表图片已完成。"""
 
 TOOL={'type':'function','function':{'name':'generate_image',
     'description':'用户明确要求现在生成、绘制或拍摄图片时调用。结合对话理解“发张当前状态的图片”“看看你现在的样子”。能力询问“你能生图吗”、否定“不要发图片”、引用、讨论已有图片时不要调用。纠正上一张照片（如“怎么只有被子，让我看看你”）、要求本人入镜或重拍，也必须调用工具，不能只在文字里说重来。每条用户消息最多一张，新消息可再次拍照。/image 描述是明确请求。',
@@ -75,7 +74,7 @@ async def reply(cfg,payload,calls,result):
     messages=[*payload,{'role':'assistant','content':None,'tool_calls':tool_calls}]
     messages.extend({'role':'tool','tool_call_id':call['id'],'content':json.dumps(result,ensure_ascii=False)} for call in tool_calls)
     messages.append({'role':'system','content':
-        '根据工具真实结果继续回应最新用户，保持本人的性格、说话方式和当前情境。简短自然，可以带动作或情绪。'
+        '根据工具真实结果继续回应最新用户，保持本人的性格、说话方式和当前情境。简短自然，不写拍摄动作，不把生成图说成实拍。'
         '不要复述提示词或画面描述，不提工具、任务、排队、模型、系统等实现细节，不用“正在生成图片，完成后会发到这里”这类客服播报。'
         'pending/running 只表示图片尚未完成，不要说照片已发送或已到达；done 才是图片已就绪；失败时自然说明这次没能提供照片。'})
     prompt_history.check_request(messages, None, cfg, output_tokens=400)
