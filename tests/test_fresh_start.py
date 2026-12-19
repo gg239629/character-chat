@@ -58,7 +58,6 @@ class FreshStartTests(unittest.TestCase):
     def test_private_status_changes_only_owner_and_group_can_change_multiple(self):
         reset_story('owner','default',self.root/'backups')
         seed=self.store.read('owner','default')['role_states']['wan']['status']
-        response={'地点':'厨房','小研':{'地点':'厨房','动作':'煮粥'},'小婉':{'地点':'院子','动作':'跑步'},'小柳':{'地点':'书房','动作':'看书'}}
         fake=MagicMock();fake.__enter__.return_value=fake
         def extract(**kwargs):
             messages=json.loads(kwargs['messages'][1]['content'])['messages']
@@ -71,15 +70,17 @@ class FreshStartTests(unittest.TestCase):
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'events':events},ensure_ascii=False)))])
         fake.chat.completions.create.side_effect=extract
         cfg={'api_key':'fake','model':'test','base_url':''}
-        with patch('openai.OpenAI',return_value=fake):
+        # Scene extraction resolves the group model, independent of the active channel.
+        with patch.object(server, 'load_config', return_value=cfg), patch('openai.OpenAI', return_value=fake):
             with role_actions.window('owner','default','yan'):
-                server.update_scene_state([{'role':'assistant','content':'小研：（走进厨房煮粥）早饭喝粥'}],cfg_override=cfg)
+                server.update_scene_state([{'role':'assistant','content':'小研：（走进厨房煮粥）早饭喝粥'}])
                 scene=server.displayed_scene()
                 self.assertEqual(scene['小研'],'厨房·煮粥')
                 self.assertEqual(scene['小婉'],seed);self.assertEqual(scene['小柳'],seed)
                 self.assertEqual(scene['地点'],'合租屋')
+                fake.chat.completions.create.assert_called_once()
             with role_actions.window('owner','default','group'):
-                server.update_scene_state([{'role':'user','content':'小婉在院子跑步，小柳在书房看书'}],cfg_override=cfg)
+                server.update_scene_state([{'role':'user','content':'小婉在院子跑步，小柳在书房看书'}])
                 scene=server.displayed_scene()
                 self.assertEqual(scene['小婉'],'院子·跑步');self.assertEqual(scene['小柳'],'书房·看书')
                 self.assertTrue(all(len(scene[name])<=10 for name in actors.ROLES.values()))
