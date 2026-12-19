@@ -3,9 +3,7 @@ from contextlib import contextmanager
 import hashlib
 import re
 from backend.app.infrastructure import storage
-from backend.app.characters.role_routing import NAMES, reply_targets, select_speaker
-
-ROLES = {'wan': '小婉', 'yan': '小研', 'liu': '小柳'}
+from backend.app.characters.role_routing import NAMES, ROLES, LABEL, canonical_name, current_label, reply_targets, select_speaker
 
 
 def role_id(world, role):
@@ -46,11 +44,11 @@ def normalize_reply(text, name):
     result = []
     accepting = True
     for line in text.strip().splitlines():
-        match = re.match(r'^\s*(小婉|小研|小柳)\s*[：:]\s*(.*)', line)
+        match = LABEL.match(line)
         if match:
-            accepting = match[1] == name
+            accepting = canonical_name(match[1]) == name
             if accepting:
-                result.append(match[2])
+                result.append(line[match.end():])
         elif accepting:
             result.append(line)
     body = '\n'.join(result).strip()
@@ -90,5 +88,6 @@ def experience(user, world, role, limit=60):
             text=row.content[:min(3000,remaining)]
             remaining-=len(text)
             events.append({'channel':'群聊' if row.conversation_id==world else '你与用户的私聊',
-                           'time':row.created_at,'speaker':row.speaker or '用户','text':text})
+                           'time':row.created_at,'speaker':canonical_name(row.speaker) or '用户',
+                           'text':current_label(text) if row.role == 'assistant' else text})
         return list(reversed(events))

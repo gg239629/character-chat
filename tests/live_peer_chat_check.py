@@ -24,8 +24,8 @@ def main():
     assert not server.check_cfg(cfg),'Model configuration unavailable'
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);store=storage.Store('sqlite:///'+(root/'peer.db').as_posix())
-        store.ensure('owner','default',{'scene_state':{'时间':'第一天中午12:00','地点':'家里','在场人物':'小研',
-            '小研':'厨房·做饭','小柳':'外面·散步','小婉':'公司·工作'},
+        store.ensure('owner','default',{'scene_state':{'时间':'第一天中午12:00','地点':'家里','在场人物':'乔一',
+            '乔一':'厨房·做饭','沈青':'外面·散步','林晚':'公司·工作'},
             'role_states':{'yan':{'status':'厨房·做饭'},'liu':{'status':'外面·散步'},'wan':{'status':'公司·工作'}},
             'story_clock':{'day':1,'minute':720},'recent_log':[]})
         prompt=root/'system.md';prompt.write_text('三个独立角色的日常手机聊天，每次只写本人简短自然回复，严格根据本人实际知道的事实。',encoding='utf-8')
@@ -37,11 +37,11 @@ def main():
                 for actor in actors.ROLES:
                     with actors.role_scope('owner','default',actor):
                         storage.write_document('public_persona',actors.ROLES[actor]+'直率友好，有真实问题时愿意问朋友，知道答案时简短直接回答。')
-                world_events.capture('owner','default','yan',{'id':'actual-cooking','role':'assistant','speaker':'小研',
-                    'content':'小研：（关了火，掀开锅盖）面好了。','created_at':time.time()})
+                world_events.capture('owner','default','yan',{'id':'actual-cooking','role':'assistant','speaker':'乔一',
+                    'content':'乔一：（关了火，掀开锅盖）面好了。','created_at':time.time()})
                 assert not world_events.knowledge('owner','default','liu').get('meal'),'Outsider knew cooking before communication'
                 response=client.post('/api/stream',headers={'X-Chat-Channel':'liu'},json={
-                    'request_id':'real-peer-inquiry','messages':[{'role':'user','content':'帮我问问小研，面煮好了吗？收到她真实回复后再告诉我，只问这个普通问题就好。'}]})
+                    'request_id':'real-peer-inquiry','messages':[{'role':'user','content':'帮我问问乔一，面煮好了吗？收到她真实回复后再告诉我，只问这个普通问题就好。'}]})
                 assert response.status_code==200,'Request failed'
                 events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
                 assert not any(e.get('error') for e in events),'Role request failed'
@@ -72,9 +72,9 @@ def main():
                 with actions.window('owner','default','wan'):
                     from backend.app.conversations import chat_history
                     chat_history.bootstrap()
-                    chat_history.append('unknown-meal',0,'user','小研做的面好了吗？不清楚的话可以向她确认，收到答复再告诉我。')
+                    chat_history.append('unknown-meal',0,'user','乔一做的面好了吗？不清楚的话可以向她确认，收到答复再告诉我。')
                 auto=peer.enqueue_inquiry('owner','default','wan','wan','unknown-meal',
-                    '小研做的面好了吗？不清楚的话可以向她确认，收到答复再告诉我。','我不确定，我问问她。')
+                    '乔一做的面好了吗？不清楚的话可以向她确认，收到答复再告诉我。','我不确定，我问问她。')
                 asyncio.run(peer.process(auto))
                 questions=peer.history('owner','default','wan','yan')
                 assert len(questions)==1 and questions[0]['sender']=='wan','Uncertain role did not ask the relevant person'
@@ -92,7 +92,7 @@ def main():
                 with Session(store.engine) as db:
                     for i in range(150):
                         db.add(peer.Message(id=f'archive-{i:03}',user_id='owner',world_id='default',pair='wan-yan',sender='yan',recipient='wan',
-                            content='小研：周六去植物园看兰花，具体几点还没定。' if i%2==0 else '小婉：知道了，时间确定再通知我。',
+                            content='乔一：周六去植物园看兰花，具体几点还没定。' if i%2==0 else '林晚：知道了，时间确定再通知我。',
                             created_at=now+i,reply_to='',event_id='orchid',depth=0))
                     db.commit()
                 asyncio.run(peer.archive_pair('owner','default','wan','yan'))

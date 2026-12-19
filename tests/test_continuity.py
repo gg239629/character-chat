@@ -12,18 +12,18 @@ class ContinuityTests(unittest.TestCase):
         continuity.capture('owner','default','wan',self.record('如果我是女性呢？',stamp=101))
         self.assertEqual(continuity.context('owner','default','wan')['user_profile']['gender'],'男')
     def test_plans_do_not_move_people(self):
-        continuity.capture('owner','default','wan',self.record('小婉：（走进卧室）','assistant','小婉'))
-        continuity.capture('owner','default','wan',self.record('小婉：（正要走进厨房）','assistant','小婉',101))
+        continuity.capture('owner','default','wan',self.record('林晚：（走进卧室）','assistant','林晚'))
+        continuity.capture('owner','default','wan',self.record('林晚：（正要走进厨房）','assistant','林晚',101))
         self.assertEqual(continuity.context('owner','default','wan')['own_position']['place'],'卧室')
     def test_bowl_does_not_imply_kitchen(self):
-        status=scene_labels.ground_location([self.record('小柳：（端起碗）','assistant','小柳')],'小柳','厨房·吃饭','卧室·坐着')
+        status=scene_labels.ground_location([self.record('沈青：（端起碗）','assistant','沈青')],'沈青','厨房·吃饭','卧室·坐着')
         self.assertEqual(status,'卧室·吃饭')
-        self.assertEqual(scene_labels.ground_location([self.record('小柳：（走进厨房）','assistant','小柳')],'小柳','厨房·拿碗','卧室·坐着'),'厨房·拿碗')
+        self.assertEqual(scene_labels.ground_location([self.record('沈青：（走进厨房）','assistant','沈青')],'沈青','厨房·拿碗','卧室·坐着'),'厨房·拿碗')
     def test_routine_does_not_teleport_active_role(self):
-        data={'story_clock':{'day':1,'minute':700},'scene_state':{'小柳':'卧室·看书'}}
+        data={'story_clock':{'day':1,'minute':700},'scene_state':{'沈青':'卧室·看书'}}
         world_time.apply(data,{'day':1,'minute':730},{'liu'})
         self.assertEqual(data['role_states']['liu']['status'],'卧室·看书')
     def test_repeat_and_empty_acknowledgment_stop(self):
-        self.assertTrue(reply_quality.redundant('小研：我们九点出门。',['小婉：我们九点出门。']))
-        self.assertFalse(reply_quality.redundant('小研：我们十点出门？',['小婉：我们九点出门。']))
-        self.assertTrue(reply_quality.redundant('小柳：嗯。',['好。','知道了。']))
+        self.assertTrue(reply_quality.redundant('乔一：我们九点出门。',['林晚：我们九点出门。']))
+        self.assertFalse(reply_quality.redundant('乔一：我们十点出门？',['林晚：我们九点出门。']))
+        self.assertTrue(reply_quality.redundant('沈青：嗯。',['好。','知道了。']))

@@ -36,7 +36,7 @@ def main():
                         storage.write_document('persona','直率友好，普通无害的传话愿意直接帮忙，不需要当面见到对方。')
                         storage.write_document('public_persona','直率友好，朋友请你给用户发个1时，愿意本人直接发1。')
                 response=client.post('/api/stream',headers={'X-Chat-Channel':'yan'},json={
-                    'request_id':'delegated-one','messages':[{'role':'user','content':'你让小柳给我发个消息，我有点找不到聊天记录了。让她自己给我发个1就行。'}]})
+                    'request_id':'delegated-one','messages':[{'role':'user','content':'你让沈青给我发个消息，我有点找不到聊天记录了。让她自己给我发个1就行。'}]})
                 events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
                 assert not any(e.get('error') for e in events),'Sender failed'
                 messages=peer_chat.history('owner','default','yan','liu')
@@ -47,7 +47,7 @@ def main():
                 job=peer_chat.key('reply',messages[0]['id'])
                 asyncio.run(peer_chat.process(job))
                 visible=client.get('/api/messages',headers={'X-Chat-Channel':'liu'}).json()['messages']
-                assert len(visible)==1 and visible[0]['speaker']=='小柳' and '1' in visible[0]['content'],'Recipient did not actually send user a message'
+                assert len(visible)==1 and visible[0]['speaker']=='沈青' and '1' in visible[0]['content'],'Recipient did not actually send user a message'
                 asyncio.run(peer_chat.process(job))
                 assert len(client.get('/api/messages',headers={'X-Chat-Channel':'liu'}).json()['messages'])==1,'Retry duplicated contact'
                 response=client.post('/api/stream',headers={'X-Chat-Channel':'yan'},json={
@@ -57,11 +57,11 @@ def main():
                 assert client.get('/api/messages').json()['messages']==[],'Private handover leaked into group'
                 assert client.get('/api/messages',headers={'X-Chat-Channel':'wan'}).json()['messages']==[],'Wrong peer received the message'
                 with role_actions.window('owner','default','liu'):
-                    _,payload=server.actor_payload('liu',[{'role':'user','content':'小研刚刚是不是让你给我发消息了'}],False)
+                    _,payload=server.actor_payload('liu',[{'role':'user','content':'乔一刚刚是不是让你给我发消息了'}],False)
                 text=json.dumps(payload,ensure_ascii=False)
                 assert messages[0]['content'] in text,'Recipient normal prompt forgot actual peer request'
                 response=client.post('/api/stream',headers={'X-Chat-Channel':'liu'},json={
-                    'request_id':'recipient-recall','messages':[{'role':'user','content':'小研刚刚是不是让你给我发消息了？'}]})
+                    'request_id':'recipient-recall','messages':[{'role':'user','content':'乔一刚刚是不是让你给我发消息了？'}]})
                 events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
                 assert not any(e.get('error') for e in events),'Recipient recall model failed'
                 visible=client.get('/api/messages',headers={'X-Chat-Channel':'liu'}).json()['messages']

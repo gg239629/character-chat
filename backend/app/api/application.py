@@ -35,7 +35,7 @@ MEMORY_DIR = ROOT / "memory"
 MEMORY_MD = MEMORY_DIR / "陪伴角色.md"
 MEMORY_JSON = MEMORY_DIR / "记忆包.json"
 
-from backend.app.characters.role_routing import recent_rounds
+from backend.app.characters.role_routing import NAME_PATTERN, ROLES as PRIVATE_NAMES, recent_rounds
 from backend.app.memory import long_memory
 from backend.app.infrastructure import storage
 from backend.app.characters import actors
@@ -53,7 +53,6 @@ from uuid import uuid4
 from contextvars import ContextVar
 
 from backend.app.core.context import chat_world, scene_revision
-PRIVATE_NAMES = {"wan": "小婉", "yan": "小研", "liu": "小柳"}
 
 app = FastAPI(title="陪伴角色 · 网页版")
 
@@ -499,7 +498,7 @@ async def describe(body: ChatIn):
                 options.append(line)
 
     # A candidate must be the user's own line; drop any that writes a character's speech.
-    as_role = re.compile(r'(?:小婉|小研|小柳)\s*[：:]')
+    as_role = re.compile(rf'(?:{NAME_PATTERN})\s*[：:]')
     options = [option for option in options if not as_role.search(option)]
 
     return {"options": options[:3]}

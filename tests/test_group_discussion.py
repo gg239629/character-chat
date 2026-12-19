@@ -57,7 +57,7 @@ class DiscussionIntegrationTests(unittest.TestCase):
     def test_same_actor_answers_peer_after_own_first_reply_and_retry_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             store=storage.Store('sqlite:///'+(Path(tmp)/'test.db').as_posix());store.ensure('owner','default',{'recent_log':[]})
-            texts=['小婉：我想去植物园。','小研：小婉，你想几点出发？','小婉：小研，九点怎么样？']
+            texts=['林晚：我想去植物园。','乔一：林晚，你想几点出发？','林晚：乔一，九点怎么样？']
             expected=['wan','yan','wan'];calls=[];snapshots=[]
             async def plan(messages,configs):
                 snapshots.append([dict(m) for m in messages])
@@ -85,6 +85,6 @@ class DiscussionIntegrationTests(unittest.TestCase):
                     self.assertEqual(len(set(m['id'] for m in messages)),4)
                     self.assertEqual(len(snapshots),4)
                     client.post('/api/stream',json=body)
-                    self.assertEqual(calls,['小婉','小研','小婉'])
+                    self.assertEqual(calls,['林晚','乔一','林晚'])
                     self.assertEqual(len(client.get('/api/messages').json()['messages']),4)
             finally:store.engine.dispose()

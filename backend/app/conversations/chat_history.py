@@ -8,6 +8,7 @@ from sqlalchemy import String, Float, Text, select, update, delete, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from backend.app.infrastructure import storage
+from backend.app.characters.role_routing import LABEL, canonical_name, current_label
 
 
 class Message(storage.Base):
@@ -63,6 +64,10 @@ def summaries():
             unread=[item for item in visible if item['role']=='assistant' and item['created_at']>(cursor.message_time if cursor else 0)]
             current['unread']+=len(unread)
             if unread:current['incoming_at']=max(current.get('incoming_at',0),max(item['created_at'] for item in unread))
+        for activity in result.values():
+            if activity.get('speaker'):
+                activity['speaker'] = canonical_name(activity['speaker'])
+                activity['preview'] = current_label(activity['preview'])
         return result
 
 
@@ -271,6 +276,7 @@ def import_browser(items):
     token = 'import-' + hashlib.sha256(json.dumps(items,ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:48]
     count = 0
     for i, item in enumerate(fresh):
-        speaker = next((n for n in ('小婉','小研','小柳') if item['content'].startswith(n+'：')), '')
+        label = LABEL.match(item['content']) if item['role'] == 'assistant' else None
+        speaker = canonical_name(label[1]) if label else ''
         count += append(token, i, item['role'], item['content'], speaker)
     return count

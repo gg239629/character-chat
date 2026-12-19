@@ -63,13 +63,13 @@ class PushTests(unittest.TestCase):
     def test_push_skips_read_and_cleared_messages(self):
         push.subscribe('owner',self.subscription)
         chat_history.bootstrap()
-        chat_history.append('read',0,'assistant','小研：秘密原文','小研')
+        chat_history.append('read',0,'assistant','乔一：秘密原文','乔一')
         message=chat_history.messages()[-1]
         push.enqueue('owner','default','group',message['id']);self.due()
         chat_history.mark_read(message['id'])
         with patch('pywebpush.webpush') as send:
             push.flush();send.assert_not_called()
-        chat_history.append('clear',0,'assistant','小研：另一条','小研')
+        chat_history.append('clear',0,'assistant','乔一：另一条','乔一')
         message=chat_history.messages()[-1]
         push.enqueue('owner','default','group',message['id']);self.due();chat_history.clear_display()
         with patch('pywebpush.webpush') as send:
@@ -77,7 +77,7 @@ class PushTests(unittest.TestCase):
 
     def test_unread_push_generic_payload_and_no_repeat_after_success(self):
         push.subscribe('owner',self.subscription)
-        chat_history.bootstrap();chat_history.append('push',0,'assistant','小研：秘密原文','小研')
+        chat_history.bootstrap();chat_history.append('push',0,'assistant','乔一：秘密原文','乔一')
         message=chat_history.messages()[-1]
         push.enqueue('owner','default','group',message['id']);push.enqueue('owner','default','group',message['id']);self.due()
         with patch('pywebpush.webpush',return_value=Mock(status_code=201)) as send:

@@ -47,7 +47,7 @@ def seed_message():
     from backend.app.runtime import role_actions
     from uuid import uuid4
     with role_actions.window('owner','default','group'):
-        message_service.durable_append(uuid4().hex,0,'assistant','小研：今天一起去植物园吧。','小研')
+        message_service.durable_append(uuid4().hex,0,'assistant','乔一：今天一起去植物园吧。','乔一')
     return {'ok':True}
 
 
@@ -78,8 +78,8 @@ def seed_voice():
         storage.write_document('base_voice','fixture-voice')
         storage.write_document('reply_mode','voice')
         job=voices.enqueue('fixture-voice','liu',{0:{'name':'send_voice','arguments':json.dumps({'text':'（洗手）等我一下。','style':'自然，稍慢'})}},'发条语音')
-        message=voices.attach(job,'小柳：（洗手）等我一下。')
-        chat_history.append('fixture-voice',1,'assistant',message,'小柳')
+        message=voices.attach(job,'沈青：（洗手）等我一下。')
+        chat_history.append('fixture-voice',1,'assistant',message,'沈青')
         with patch.object(speech_settings,'synthesize',new=AsyncMock(return_value=(sample.getvalue(),'audio/wav'))):voices.process(job['id'])
     return {'id':job['id']}
 

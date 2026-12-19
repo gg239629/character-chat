@@ -1,4 +1,5 @@
 """Explicit identity and evidenced positions, independent of dialogue generation."""
+from backend.app.characters.role_routing import NAME_PATTERN
 import re
 from backend.app.infrastructure import storage
 from backend.app.characters import actors
@@ -20,7 +21,7 @@ def extract(record,channel=None):
     narratives=re.findall(r'[（(]([^（）()]*)[）)]',text)
     for action in narratives:
         if is_plan(action):continue
-        relatives=list(re.finditer(r'(?:走到|站到|坐到|挪到)(小婉|小研|小柳|用户|你)(?:的)?(左侧|右侧|旁边|身旁|对面|身后|前面)',action))
+        relatives=list(re.finditer(rf'(?:走到|站到|坐到|挪到)({NAME_PATTERN}|用户|你)(?:的)?(左侧|右侧|旁边|身旁|对面|身后|前面)',action))
         absolutes=list(re.finditer(r'(?:走到|来到|站到|坐到|走进|回到|进入)(客厅|厨房|卧室|书房|阳台|玄关|门口|窗边|餐桌旁|沙发旁|车内)',action))
         moves=[(m.start(),'absolute',m) for m in absolutes]+[(m.start(),'relative',m) for m in relatives]
         for _,kind,move in sorted(moves,key=lambda item:item[0]):

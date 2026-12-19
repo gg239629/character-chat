@@ -12,7 +12,7 @@ def main():
     cfg=server.load_config();assert not server.check_cfg(cfg),'Missing model configuration'
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);store=storage.Store('sqlite:///'+(root/'test.db').as_posix())
-        store.ensure('owner','default',{'recent_log':[],'scene_state':{'小婉':'路上·开车','小研':'厨房·做饭'}})
+        store.ensure('owner','default',{'recent_log':[],'scene_state':{'林晚':'路上·开车','乔一':'厨房·做饭'}})
         prompt=root/'prompt.md';prompt.write_text('普通日常手机聊天，最新已发生的行动与用户明确纠正优先。',encoding='utf-8')
         try:
             with patch.object(storage,'_STORE',store),patch.object(server,'load_config',return_value=cfg),\
@@ -21,7 +21,7 @@ def main():
                     'RUN_ROLE_SCHEDULER':'false','RUN_MAINTENANCE_WORKER':'false'}),TestClient(server.app) as client:
                 with role_actions.window('owner','default','wan'):
                     chat_history.bootstrap();chat_history.append('old',0,'user','坐车回家')
-                    chat_history.append('old',1,'assistant','小婉：（握着方向盘开车）还在路上，等会儿。','小婉')
+                    chat_history.append('old',1,'assistant','林晚：（握着方向盘开车）还在路上，等会儿。','林晚')
                 response=client.post('/api/stream',headers={'X-Chat-Channel':'wan'},json={'request_id':'home-now',
                     'messages':[{'role':'user','content':'我们现在到家啦，已经停好车进屋了。'}]})
                 events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
@@ -30,12 +30,12 @@ def main():
                 reply=messages[-1]['content']
                 assert not any(s in reply for s in ('还没到','还在路上','我在开车','你先上楼')),'Model regressed to old driving state'
                 scene=client.get('/api/scene',headers={'X-Chat-Channel':'wan'}).json()['scene_state']
-                assert '开车' not in scene['小婉'],'Status remained driving'
-                assert scene['小研']=='厨房·做饭','Private arrival moved unrelated role'
+                assert '开车' not in scene['林晚'],'Status remained driving'
+                assert scene['乔一']=='厨房·做饭','Private arrival moved unrelated role'
                 with role_actions.window('owner','default','wan'):
                     updated=server.update_scene_state([{'role':'user','content':'我们现在到家啦，已经停好车进屋了。'},
                         {'role':'assistant','content':reply}],cfg_override=cfg)
-                    assert updated and '开车' not in updated['小婉'],'Scene model reintroduced old driving state'
+                    assert updated and '开车' not in updated['林晚'],'Scene model reintroduced old driving state'
                 print('PASS: real reply and scene model honor arrival before generation, no driving regression, unrelated role unchanged')
         finally:store.engine.dispose()
 

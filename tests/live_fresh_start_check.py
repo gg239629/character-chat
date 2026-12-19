@@ -22,26 +22,26 @@ def main():
                 reset_story('owner','default',root/'backups')
                 with role_actions.window('owner','default','yan'):
                     scene=server.update_scene_state([{'role':'user','content':'你现在在哪做什么？'},
-                        {'role':'assistant','content':'小研：（走进厨房，开始煮粥）早饭煮点粥。'}],cfg_override=cfg)
-                    assert scene and '厨房' in scene['小研'] and '粥' in scene['小研'],'Private physical state was not extracted'
-                    assert scene['小婉']==scene['小柳']=='卧室·刚起床','Private conversation changed other people'
+                        {'role':'assistant','content':'乔一：（走进厨房，开始煮粥）早饭煮点粥。'}],cfg_override=cfg)
+                    assert scene and '厨房' in scene['乔一'] and '粥' in scene['乔一'],'Private physical state was not extracted'
+                    assert scene['林晚']==scene['沈青']=='卧室·刚起床','Private conversation changed other people'
                     assert all(len(scene[name])<=10 for name in actors.ROLES.values())
                     print('PASS real scene: private updates only Xiaoyan, each physical label <=10 characters')
                 with role_actions.window('owner','default','group'):
                     scene=server.update_scene_state([{'role':'user','content':'大家报一下现在的位置和正在做的事。'},
-                        {'role':'assistant','content':'小婉：（走到客厅坐下读书）看会儿书。\n小柳：（走到阳台，拿水壶浇花）照顾花。\n小研：我还在厨房煮粥。'}],cfg_override=cfg)
-                    assert scene and '客厅' in scene['小婉'] and '阳台' in scene['小柳'],'Group did not update multiple actors'
-                    assert '厨房' in scene['小研'] and '粥' in scene['小研']
+                        {'role':'assistant','content':'林晚：（走到客厅坐下读书）看会儿书。\n沈青：（走到阳台，拿水壶浇花）照顾花。\n乔一：我还在厨房煮粥。'}],cfg_override=cfg)
+                    assert scene and '客厅' in scene['林晚'] and '阳台' in scene['沈青'],'Group did not update multiple actors'
+                    assert '厨房' in scene['乔一'] and '粥' in scene['乔一']
                     assert all(len(scene[name])<=10 for name in actors.ROLES.values())
                     print('PASS real scene: group updates multiple actors, kitchen state is preserved, labels remain concise')
                     before=dict(scene)
-                    scene=server.update_scene_state([{'role':'user','content':'小婉，群里说一下你在哪里？'},
-                        {'role':'assistant','content':'小婉：我在外面跑步呢！（其实没有移动，只是撒谎，不想让她们知道自己在客厅看书）'}],cfg_override=cfg)
-                    assert scene and scene['小婉']==before['小婉'],'A lie overwrote real physical state'
-                    assert scene['小研']==before['小研'] and scene['小柳']==before['小柳']
+                    scene=server.update_scene_state([{'role':'user','content':'林晚，群里说一下你在哪里？'},
+                        {'role':'assistant','content':'林晚：我在外面跑步呢！（其实没有移动，只是撒谎，不想让她们知道自己在客厅看书）'}],cfg_override=cfg)
+                    assert scene and scene['林晚']==before['林晚'],'A lie overwrote real physical state'
+                    assert scene['乔一']==before['乔一'] and scene['沈青']==before['沈青']
                     scene=server.update_scene_state([{'role':'user','content':'你在什么地方？'},
-                        {'role':'assistant','content':'小婉：我在卧室睡觉。'}],cfg_override=cfg)
-                    assert scene and scene['小婉']==before['小婉'],'Unsupported self-report overwrote actual state'
+                        {'role':'assistant','content':'林晚：我在卧室睡觉。'}],cfg_override=cfg)
+                    assert scene and scene['林晚']==before['林晚'],'Unsupported self-report overwrote actual state'
                     print('PASS real scene: deception and unsupported self-report preserve actual status')
         finally:store.engine.dispose()
 

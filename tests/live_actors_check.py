@@ -33,9 +33,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
         store=storage.Store('sqlite:///'+(root/'chat.db').as_posix())
-        store.ensure('owner','default',{'scene_state':{'时间':'周五下午','地点':'客厅','在场人物':'他、小婉、小研、小柳'},
+        store.ensure('owner','default',{'scene_state':{'时间':'周五下午','地点':'客厅','在场人物':'他、林晚、乔一、沈青'},
             'recent_log':[{'who':'他','text':'我们约定周六一起去植物园看兰花。'}]})
-        prompt=root/'prompt.md';prompt.write_text('这是日常角色聊天。小婉、小研、小柳以各自姓名标注台词，简短自然，每人不超过两句话。',encoding='utf-8')
+        prompt=root/'prompt.md';prompt.write_text('这是日常角色聊天。林晚、乔一、沈青以各自姓名标注台词，简短自然，每人不超过两句话。',encoding='utf-8')
         cfgfile=root/'model.json';cfgfile.write_text(json.dumps(config),encoding='utf-8')
         seen=[]
         original=server.make_client
@@ -66,7 +66,7 @@ def main():
                 assert not any(e.get('error') for e in events),'Private generation failed'
                 messages=client.get('/api/messages',headers={'X-Chat-Channel':'yan'}).json()['messages']
                 reply=messages[-1]
-                assert reply['speaker']=='小研' and set(LABEL.findall(reply['content']))=={'小研'}
+                assert reply['speaker']=='乔一' and set(LABEL.findall(reply['content']))=={'乔一'}
                 assert '植物园' in reply['content'] or '兰花' in reply['content']
                 assert len(client.get('/api/messages').json()['messages'])==len(done['messages']),'Private message leaked to group'
                 await_maintenance(store)
@@ -82,7 +82,7 @@ def main():
                 assert all(state==states[0] for state in states),'World status diverged across windows'
                 print('PASS: real private scene update is identical in all four windows')
                 from backend.app.infrastructure import maintenance
-                storage.append_log([{'who':'他' if i%2==0 else '小研','text':str(i)+'：周六去植物园看兰花，还未出发；用户不吃花生。'} for i in range(250)])
+                storage.append_log([{'who':'他' if i%2==0 else '乔一','text':str(i)+'：周六去植物园看兰花，还未出发；用户不吃花生。'} for i in range(250)])
                 maintenance.enqueue('owner','default','group','real-archive-job',time.time(),scene=False)
                 await_maintenance(store)
                 summaries=store.read('owner','default').get('long_summaries',[])

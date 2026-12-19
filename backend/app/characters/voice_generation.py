@@ -1,4 +1,5 @@
 """Durable asynchronous voice replies, tied to the original character message."""
+from backend.app.characters.role_routing import NAME_PATTERN
 import asyncio
 import hashlib
 import json
@@ -43,7 +44,7 @@ class Job(storage.Base):
 
 
 def spoken(text):
-    text=re.sub(r'^\s*小[婉研柳][：:]\s*','',text)
+    text=re.sub(rf'^\s*(?:{NAME_PATTERN})[：:]\s*','',text)
     # Balanced nesting handles both Chinese and ASCII action parentheses.
     out=[];depth=0
     for char in text:

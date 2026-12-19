@@ -1,4 +1,5 @@
 """Short physical state labels; private updates cannot edit somebody else's state."""
+from backend.app.characters.role_routing import NAME_PATTERN
 import re
 
 
@@ -16,7 +17,7 @@ def has_action_evidence(messages, name, implicit=False):
                 if (name in clause or (implicit and re.search(r'我们|咱俩|咱们|到家[了啦]|到家了进屋',clause))) and not re.search(uncertain+r'|[?？“”「」]|说|告诉|让|请|吧|吗',clause) and re.search(action,clause):return True
         elif message.get('role')=='assistant':
             # Only this speaker's explicit action narration; quoted phone speech is excluded.
-            chunks=re.split(r'(?=小[婉研柳][：:])',text)
+            chunks=re.split(rf'(?=(?:{NAME_PATTERN})[：:])',text)
             for chunk in chunks:
                 if not chunk.startswith((name+'：',name+':')):continue
                 for narrative in re.findall(r'[（(]([^（）()]*)[）)]',chunk):

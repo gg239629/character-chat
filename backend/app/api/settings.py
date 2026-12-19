@@ -35,7 +35,7 @@ MEMORY_DIR = ROOT / "memory"
 MEMORY_MD = MEMORY_DIR / "陪伴角色.md"
 MEMORY_JSON = MEMORY_DIR / "记忆包.json"
 
-from backend.app.characters.role_routing import recent_rounds
+from backend.app.characters.role_routing import ROLES as PRIVATE_NAMES, recent_rounds
 from backend.app.memory import long_memory
 from backend.app.infrastructure import storage
 from backend.app.characters import actors
@@ -53,7 +53,6 @@ from uuid import uuid4
 from contextvars import ContextVar
 
 from backend.app.core.context import chat_world, scene_revision
-PRIVATE_NAMES = {"wan": "小婉", "yan": "小研", "liu": "小柳"}
 
 from fastapi import APIRouter
 from backend.app.core import services

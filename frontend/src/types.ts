@@ -4,16 +4,16 @@ export type AgentRole = Exclude<Channel, 'group'>;
 export const AGENT_ROLES: AgentRole[] = ['wan', 'yan', 'liu'];
 
 export const names: Record<Channel, string> = {
-  group: '大家一起',
-  wan: '小婉',
-  yan: '小研',
-  liu: '小柳',
+  group: '靠窗那桌',
+  wan: '林晚',
+  yan: '乔一',
+  liu: '沈青',
 };
 
 export const companionPortraits: Record<AgentRole, string> = {
-  wan: '/static/avatars/wan-v1.png',
-  yan: '/static/avatars/yan-v3.png',
-  liu: '/static/avatars/liu-v6.png',
+  wan: '/static/avatars/wan-v2.jpg',
+  yan: '/static/avatars/yan-v4.jpg',
+  liu: '/static/avatars/liu-v7.jpg',
 };
 
 export const LEGACY_NAMES: Record<AgentRole, string> = {
@@ -27,13 +27,19 @@ const LEGACY_TO_DISPLAY: Record<string, string> = {
   原有故事: names.group,
   联合调查: names.group,
   '多 Agent 群组会话': names.group,
-  小婉: names.wan,
-  小研: names.yan,
-  小柳: names.liu,
+  [LEGACY_NAMES.wan]: names.wan,
+  [LEGACY_NAMES.yan]: names.yan,
+  [LEGACY_NAMES.liu]: names.liu,
   'Agent A · 小婉': names.wan,
   'Agent B · 小研': names.yan,
   'Agent C · 小柳': names.liu,
 };
+
+const speakerLabels = [
+  ...AGENT_ROLES.map(role => names[role]),
+  ...Object.keys(LEGACY_TO_DISPLAY).filter(label => LEGACY_TO_DISPLAY[label] !== names.group),
+];
+export const speakerPrefix = new RegExp('^(' + speakerLabels.join('|') + ')[：:]\\s*');
 
 export function formatChannelTitle(channel: Channel, rawTitle?: string): string {
   const trimmed = (rawTitle || '').trim();

@@ -287,6 +287,7 @@ def recent_dialogue(user,world,role,messages,group,*,current_only=False,after=No
         # Preserve supplied timestamps; unsaved current input is the latest turn.
         records[key]={**message,'id':key,'created_at':message.get('created_at',latest+(i+1)*.000001),'channel':current}
     result=[]
+    from backend.app.characters.role_routing import current_label
     last=records.get(through_id)
     through=(last['created_at'],last['id']) if last else None
     for record in sorted(records.values(),key=lambda r:(r['created_at'],r['id'])):
@@ -294,6 +295,8 @@ def recent_dialogue(user,world,role,messages,group,*,current_only=False,after=No
         if (after and position <= tuple(after)) or (through and position > tuple(through)):
             continue
         value={k:record[k] for k in ('id','role','content','created_at')}
+        if value['role'] == 'assistant':
+            value['content'] = current_label(value['content'])
         value['channel']=record['channel']
         if current_only:
             value['durable']=record.get('durable',False)

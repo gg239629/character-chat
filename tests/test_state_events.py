@@ -34,7 +34,7 @@ class StateEventTests(unittest.TestCase):
             return list(db.scalars(select(events.Event).order_by(events.Event.occurred_at)))
 
     def test_move_updates_state_position_and_history_from_same_source(self):
-        record=self.record('小柳：（走进厨房）')
+        record=self.record('沈青：（走进厨房）')
         events.capture('owner','world','liu',record)
         data=self.store.read('owner','world')
         self.assertEqual(data['role_positions']['liu']['place'],'厨房')
@@ -46,15 +46,15 @@ class StateEventTests(unittest.TestCase):
         self.assertEqual(len(self.rows()),1)
 
     def test_old_evidence_is_retained_but_cannot_move_current_position_back(self):
-        events.capture('owner','world','liu',self.record('小柳：（走进厨房）',200,'new'))
-        events.capture('owner','world','liu',self.record('小柳：（走进卧室）',100,'old'))
+        events.capture('owner','world','liu',self.record('沈青：（走进厨房）',200,'new'))
+        events.capture('owner','world','liu',self.record('沈青：（走进卧室）',100,'old'))
         data=self.store.read('owner','world')
         self.assertEqual(data['role_positions']['liu']['place'],'厨房')
         self.assertTrue(data['role_states']['liu']['status'].startswith('厨房·'))
         self.assertEqual(len(self.rows()),2)
 
     def test_multiple_moves_follow_source_order_even_if_model_reverses_output(self):
-        record=self.record('小柳：（走进厨房，随后回到卧室）')
+        record=self.record('沈青：（走进厨房，随后回到卧室）')
         events.capture('owner','world','liu',record)
         self.assertEqual(self.store.read('owner','world')['role_positions']['liu']['place'],'卧室')
         events.apply_model('owner','world','liu',[record],{'events':[
@@ -69,8 +69,8 @@ class StateEventTests(unittest.TestCase):
         self.assertEqual(self.store.read('owner','world')['role_states']['liu']['status'],'卧室·休息')
 
     def test_new_activity_does_not_erase_position_and_user_you_refers_to_private_actor(self):
-        events.capture('owner','world','liu',self.record('小柳：（走进厨房）'))
-        record=self.record('小柳：（洗杯子）',200,'wash')
+        events.capture('owner','world','liu',self.record('沈青：（走进厨房）'))
+        record=self.record('沈青：（洗杯子）',200,'wash')
         events.apply_model('owner','world','liu',[record],{'events':[{
             'source_id':'wash','actor':'liu','evidence':'洗杯子','status':'厨房·洗杯子'}]})
         self.assertEqual(continuity.context('owner','world','liu')['own_position']['place'],'厨房')
@@ -78,15 +78,15 @@ class StateEventTests(unittest.TestCase):
         self.assertEqual(self.store.read('owner','world')['role_positions']['user']['relative_to'],'liu')
 
     def test_plans_and_negated_actions_do_not_become_positions(self):
-        for text in ('小柳：（准备走进厨房）','小柳：（没有走进厨房）','小柳：（没走进厨房）',
-                     '小柳：（想走进厨房）','小柳：我已经在厨房。'):
+        for text in ('沈青：（准备走进厨房）','沈青：（没有走进厨房）','沈青：（没走进厨房）',
+                     '沈青：（想走进厨房）','沈青：我已经在厨房。'):
             events.capture('owner','world','liu',self.record(text))
         self.assertNotIn('role_positions',self.store.read('owner','world'))
 
     def test_model_understands_new_wording_without_fixed_action_keyword(self):
         from backend.app.world import scene_updates
         from backend.app.runtime import role_actions
-        record=self.record('小柳：（踱入露台，倚着栏杆）')
+        record=self.record('沈青：（踱入露台，倚着栏杆）')
         answer={'events':[{'source_id':'one','actor':'liu','evidence':'踱入露台，倚着栏杆',
             'status':'露台·倚栏','position':{'place':'露台'}}]}
         fake=MagicMock();fake.__enter__.return_value=fake
@@ -94,11 +94,11 @@ class StateEventTests(unittest.TestCase):
         with role_actions.window('owner','world','liu'),patch('openai.OpenAI',return_value=fake),patch('backend.app.infrastructure.model_usage.config',return_value={'api_key':'fake','model':'fake'}):
             result=scene_updates.update_scene([record],cfg_override={'api_key':'fake','model':'fake'})
         fake.chat.completions.create.assert_called_once()
-        self.assertEqual(result['小柳'],'露台·倚栏')
+        self.assertEqual(result['沈青'],'露台·倚栏')
         self.assertEqual(continuity.context('owner','world','liu')['own_position']['place'],'露台')
 
     def test_model_cannot_invent_source_location_actor_or_delivery(self):
-        record=self.record('小柳：（倚着栏杆）')
+        record=self.record('沈青：（倚着栏杆）')
         bad=[{'source_id':'missing','actor':'liu','evidence':'倚着栏杆','status':'露台·休息'},
              {'source_id':'one','actor':'wan','evidence':'倚着栏杆','status':'露台·休息'},
              {'source_id':'one','actor':'liu','evidence':'倚着栏杆','position':{'place':'厨房'}},
@@ -108,7 +108,7 @@ class StateEventTests(unittest.TestCase):
         self.assertNotIn('role_states',self.store.read('owner','world'))
 
     def test_model_cannot_turn_part_of_a_future_plan_into_completed_action(self):
-        record=self.record('小柳明天走进厨房',role='user')
+        record=self.record('沈青明天走进厨房',role='user')
         events.apply_model('owner','world','liu',[record],{'events':[{
             'source_id':'one','actor':'liu','evidence':'走进厨房',
             'status':'厨房·活动','position':{'place':'厨房'}}]})
@@ -117,23 +117,23 @@ class StateEventTests(unittest.TestCase):
     def test_failed_projection_rolls_back_event_and_state_together(self):
         with patch.object(events,'_project',side_effect=RuntimeError('failed')):
             with self.assertRaises(RuntimeError):
-                events.capture('owner','world','liu',self.record('小柳：（走进厨房）'))
+                events.capture('owner','world','liu',self.record('沈青：（走进厨房）'))
         self.assertEqual(self.rows(),[])
         self.assertNotIn('role_positions',self.store.read('owner','world'))
 
     def test_life_fact_and_physical_state_share_the_same_source_history(self):
         from backend.app.world import world_events
-        world_events.capture('owner','world','liu',self.record('小柳：（走进厨房，开火煮面）',100,'cooking'))
+        world_events.capture('owner','world','liu',self.record('沈青：（走进厨房，开火煮面）',100,'cooking'))
         data=self.store.read('owner','world')
         self.assertEqual(data['household_meal']['state'],'cooking')
         self.assertEqual(data['role_positions']['liu']['place'],'厨房')
-        world_events.capture('owner','world','liu',self.record('小柳：（关火，盛好面）面好了。',200,'ready'))
+        world_events.capture('owner','world','liu',self.record('沈青：（关火，盛好面）面好了。',200,'ready'))
         self.assertEqual(self.store.read('owner','world')['household_meal']['state'],'ready')
         self.assertEqual(len([r for r in self.rows() if r.kind=='physical_fact']),2)
         self.assertEqual({r.source_id for r in self.rows()},{'cooking','ready'})
 
     def test_semantic_retry_is_idempotent_and_does_not_erase_current_state(self):
-        record=self.record('小柳：（走进厨房，洗杯子）')
+        record=self.record('沈青：（走进厨房，洗杯子）')
         answer={'events':[{'source_id':'one','actor':'liu','evidence':'走进厨房，洗杯子',
             'status':'厨房·洗杯子','position':{'place':'厨房'}}]}
         events.apply_model('owner','world','liu',[record],answer)
@@ -143,7 +143,7 @@ class StateEventTests(unittest.TestCase):
 
     def test_timeout_preserves_last_observation_and_records_uncertainty(self):
         now=time.time()
-        events.capture('owner','world','liu',self.record('小柳：（走进厨房）',now,'move'))
+        events.capture('owner','world','liu',self.record('沈青：（走进厨房）',now,'move'))
         first=realtime_world.sync('owner','world')
         last=first['role_states']['liu']['last_confirmed_status']
         events.sync_time('owner','world',now+3*3600)
@@ -156,7 +156,7 @@ class StateEventTests(unittest.TestCase):
     def test_history_outlives_bounded_cache_and_is_scoped_by_user_and_world(self):
         items=[]
         for i in range(220):
-            record=self.record('小柳：（拿起旧礼物）' if i==0 else '小柳：（整理杂物）',i+1,str(i))
+            record=self.record('沈青：（拿起旧礼物）' if i==0 else '沈青：（整理杂物）',i+1,str(i))
             items.append(events.make('owner','world',record,'liu','liu','action',{
                 'text':record['content'],'known_to':['liu'],'witnesses':['liu']}))
         events.commit('owner','world',items)
@@ -167,7 +167,7 @@ class StateEventTests(unittest.TestCase):
         with self.assertRaises(PermissionError):events.history('other','world','liu','旧礼物')
 
     def test_concurrent_retry_keeps_one_event_and_one_projection(self):
-        record=self.record('小柳：（走进厨房）')
+        record=self.record('沈青：（走进厨房）')
         with ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(lambda _:events.capture('owner','world','liu',record),range(6)))
         self.assertEqual(len(self.rows()),1)
@@ -184,14 +184,14 @@ class StateEventTests(unittest.TestCase):
         self.assertFalse(any(r.source_id=='failed' for r in self.rows()))
 
     def test_explicit_reset_clears_event_ledger_and_prevents_old_replay(self):
-        events.capture('owner','world','liu',self.record('小柳：（走进厨房）'))
+        events.capture('owner','world','liu',self.record('沈青：（走进厨房）'))
         story_reset.reset_story('owner','world',backup=False)
         self.assertEqual(self.rows(),[])
-        events.capture('owner','world','liu',self.record('小柳：（走进厨房）'))
+        events.capture('owner','world','liu',self.record('沈青：（走进厨房）'))
         self.assertEqual(self.rows(),[])
 
     def test_migration_reopen_preserves_event_history(self):
-        events.capture('owner','world','liu',self.record('小柳：（走进厨房）'))
+        events.capture('owner','world','liu',self.record('沈青：（走进厨房）'))
         reopened=storage.Store(str(self.store.engine.url))
         try:
             with Session(reopened.engine) as db:self.assertEqual(db.scalar(select(func.count()).select_from(events.Event)),1)
@@ -208,7 +208,7 @@ class StateEventTests(unittest.TestCase):
 
     def test_state_tool_refines_activity_at_confirmed_destination_and_syncs_self(self):
         from backend.app.world import state_tools
-        record=self.record('小柳：（走到窗边，把烟按进烟灰缸）',stamp=200)
+        record=self.record('沈青：（走到窗边，把烟按进烟灰缸）',stamp=200)
         events.capture('owner','world','group',record)
         result={'events':[{'source_id':'one','actor':'liu','evidence':'走到窗边，把烟按进烟灰缸','status':'窗边·熄烟'}]}
         message=S(content=None,tool_calls=[S(function=S(name='update_character_state',arguments=json.dumps(result)))])
@@ -227,21 +227,21 @@ class StateEventTests(unittest.TestCase):
         with self.assertRaises(ValueError):state_tools.decode(S(content=None,tool_calls=[S(function=S(name='other_tool',arguments='{}'))]))
 
     def test_direct_location_with_actual_action_updates_state(self):
-        events.capture('owner','world','group',self.record('小柳：（走到窗边）',100,'old-window'))
-        record=self.record('小柳：厨房。水还没凉，碗刚洗到一半。（手在水里冲了冲，抬眼往门口瞥了一下）找我？说。',200,'washing')
+        events.capture('owner','world','group',self.record('沈青：（走到窗边）',100,'old-window'))
+        record=self.record('沈青：厨房。水还没凉，碗刚洗到一半。（手在水里冲了冲，抬眼往门口瞥了一下）找我？说。',200,'washing')
         events.apply_model('owner','world','liu',[record],{'events':[{'source_id':'washing','actor':'liu',
             'evidence':'手在水里冲了冲，抬眼往门口瞥了一下','status':'厨房·洗碗',
             'position':{'place':'厨房','relative_to':None,'relation':None}}]})
         self.assertEqual(self.store.read('owner','world')['role_states']['liu']['status'],'厨房·洗碗')
 
     def test_plain_location_claim_still_needs_actual_action(self):
-        record=self.record('小柳：厨房。',200,'claim')
+        record=self.record('沈青：厨房。',200,'claim')
         self.assertFalse(events.location_supported(record,'厨房','别处'))
-        quoted=self.record('小柳：她说在厨房。（手在水里冲了冲）',200,'quoted')
+        quoted=self.record('沈青：她说在厨房。（手在水里冲了冲）',200,'quoted')
         self.assertFalse(events.location_supported(quoted,'厨房','手在水里冲了冲'))
 
     def test_full_message_model_evidence_is_narrowed_to_real_action(self):
-        record=self.record('小柳：厨房。水还没凉，碗刚洗到一半。（手在水里冲了冲，抬眼往门口瞥了一下）找我？说。',200,'washing-full')
+        record=self.record('沈青：厨房。水还没凉，碗刚洗到一半。（手在水里冲了冲，抬眼往门口瞥了一下）找我？说。',200,'washing-full')
         events.apply_model('owner','world','liu',[record],{'events':[{'source_id':'washing-full','actor':'liu',
             'evidence':'厨房。水还没凉，碗刚洗到一半。（手在水里冲了冲，抬眼往门口瞥了一下）',
             'status':'厨房·洗碗','position':{'place':'厨房','relative_to':None,'relation':None}}]})

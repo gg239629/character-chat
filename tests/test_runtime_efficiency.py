@@ -40,10 +40,10 @@ class RuntimeEfficiencyTests(unittest.TestCase):
 
     def test_scene_batches_keep_every_new_action_and_private_channels_separate(self):
         with role_actions.window('owner','default','wan'):
-            chat_history.append('first',0,'user','小婉回到客厅了。')
+            chat_history.append('first',0,'user','林晚回到客厅了。')
             first=chat_history.messages(1)[-1]['created_at']
             maintenance.enqueue('owner','default','wan','first',first)
-            chat_history.append('second',0,'user','小婉坐下看书。')
+            chat_history.append('second',0,'user','林晚坐下看书。')
             second=chat_history.messages(1)[-1]['created_at']
             maintenance.enqueue('owner','default','wan','second',second)
         maintenance.enqueue('owner','default','yan','other',second+.001)
@@ -54,7 +54,7 @@ class RuntimeEfficiencyTests(unittest.TestCase):
         with patch.object(server,'update_scene_state',return_value={}) as update:
             maintenance.process(newest.id)
             contents=[m['content'] for m in update.call_args.args[0]]
-            self.assertEqual(contents,['小婉回到客厅了。','小婉坐下看书。'])
+            self.assertEqual(contents,['林晚回到客厅了。','林晚坐下看书。'])
 
     def test_mcp_token_budget_reserves_settles_and_blocks_before_model_call(self):
         key=access.create('owner','budget',['chat','read','wan'],daily_tokens=500)
@@ -107,13 +107,13 @@ class RuntimeEfficiencyTests(unittest.TestCase):
         from backend.app.world import scene_labels
         from backend.app.characters import reply_quality
         cases=[
-            ('小研：（准备回到家里）',None),
-            ('小研：（假装到家了）',None),
-            ('小研：（进了家门）','家里·刚进门'),
+            ('乔一：（准备回到家里）',None),
+            ('乔一：（假装到家了）',None),
+            ('乔一：（进了家门）','家里·刚进门'),
         ]
         for text,expected in cases:
             with self.subTest(text=text):
-                self.assertEqual(scene_labels.physical_transition([{'role':'assistant','content':text}],'小研',True),expected)
-        self.assertTrue(reply_quality.redundant('小研：还没吃上呢。',['小研：还没吃上呢。']))
-        self.assertFalse(reply_quality.redundant('小研：蛋改成4个。',['小研：蛋改成3个。']))
-        self.assertIsNone(scene_labels.physical_transition([{'role':'assistant','content':'小婉：（进了家门）'}],'小研',True))
+                self.assertEqual(scene_labels.physical_transition([{'role':'assistant','content':text}],'乔一',True),expected)
+        self.assertTrue(reply_quality.redundant('乔一：还没吃上呢。',['乔一：还没吃上呢。']))
+        self.assertFalse(reply_quality.redundant('乔一：蛋改成4个。',['乔一：蛋改成3个。']))
+        self.assertIsNone(scene_labels.physical_transition([{'role':'assistant','content':'林晚：（进了家门）'}],'乔一',True))

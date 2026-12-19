@@ -163,7 +163,7 @@ class StorageTests(unittest.TestCase):
             text=json.dumps(captured,ensure_ascii=False)
             self.assertIn('蓝色秘密',text)
             self.assertIn('公开约定周末看电影',text)
-            self.assertIn('你只扮演小研',text)
+            self.assertIn('你只扮演乔一',text)
             self.assertNotIn('红色秘密',text)
             self.assertNotIn('绿色秘密',text)
 
@@ -180,13 +180,13 @@ class StorageTests(unittest.TestCase):
                 self.assertEqual(client.get('/api/settings',headers=headers).json()['effective']['model'],'model-'+channel)
                 self.assertEqual(client.get('/api/conversation/profile',headers=headers).json()['title'],'会话-'+channel)
             info=client.get('/api/info').json()
-            self.assertEqual(info['role_avatars']['小婉'],avatar)
-            self.assertEqual(info['role_avatars']['小研'],'/static/avatars/yan-v3.png')
+            self.assertEqual(info['role_avatars']['林晚'],avatar)
+            self.assertEqual(info['role_avatars']['乔一'],'/static/avatars/yan-v4.jpg')
             legacy = client.put('/api/conversation/profile', headers={'X-Chat-Channel': 'yan'},
                                 json={'title': '会话-yan', 'avatar': '/static/avatars/agent-b.svg'})
             self.assertEqual(legacy.status_code, 200)
             self.assertEqual(legacy.json()['avatar'], '')
-            self.assertEqual(legacy.json()['display_avatar'], '/static/avatars/yan-v3.png')
+            self.assertEqual(legacy.json()['display_avatar'], '/static/avatars/yan-v4.jpg')
             items=client.get('/api/conversations').json()
             self.assertEqual(len(items),1)
             self.assertEqual(items[0]['channels']['wan']['avatar'],avatar)
@@ -195,16 +195,16 @@ class StorageTests(unittest.TestCase):
     def test_stream_publishes_only_group_history(self):
         from types import SimpleNamespace
         async def create(**kwargs):
-            is_yan = any(message['role']=='system' and message['content'].startswith('你只扮演小研')
+            is_yan = any(message['role']=='system' and message['content'].startswith('你只扮演乔一')
                          for message in kwargs['messages'])
-            content='小研：周六看电影。' if is_yan else '[[SILENT]]'
+            content='乔一：周六看电影。' if is_yan else '[[SILENT]]'
             async def chunks():
                 yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=content))])
             return chunks()
         client_model=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
         cfg={'api_key':'fake','model':'test','temperature':.2,'max_tokens':100}
         with TestClient(server.app) as client,patch.object(server,'load_config',return_value=cfg),patch.object(server,'make_client',return_value=client_model),patch.object(server,'update_scene_state'):
-            response=client.post('/api/stream',json={'messages':[{'role':'user','content':'小研，公开电影计划'}]})
+            response=client.post('/api/stream',json={'messages':[{'role':'user','content':'乔一，公开电影计划'}]})
             self.assertIn('"done": true',response.text)
             from backend.app.memory import memory_autosave
             memory_autosave.flush('owner','default',memory_autosave.checkpoint_due('owner','default'))

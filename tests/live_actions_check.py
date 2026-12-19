@@ -31,7 +31,7 @@ def main():
     assert not server.check_cfg(cfg),'Model config missing'
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);store=storage.Store('sqlite:///'+(root/'test.db').as_posix())
-        store.ensure('owner','default',{'scene_state':{'时间':'周五下午','地点':'客厅','在场人物':'他、小婉、小研、小柳'},'recent_log':[]})
+        store.ensure('owner','default',{'scene_state':{'时间':'周五下午','地点':'客厅','在场人物':'他、林晚、乔一、沈青'},'recent_log':[]})
         config=root/'model.json';config.write_text(json.dumps(cfg),encoding='utf-8')
         prompt=root/'daily.md';prompt.write_text('日常角色聊天。三人有独立性格，输出简短自然的本人台词。',encoding='utf-8')
         try:
@@ -42,7 +42,7 @@ def main():
                 audit=client.get('/api/actions',headers={'X-Chat-Channel':'yan'}).json()['actions']
                 assert audit[0]['status']=='sent','Role did not accept the explicit public invitation'
                 group=client.get('/api/messages').json()['messages']
-                assert len(group)==1 and group[0]['speaker']=='小研' and '植物园' in group[0]['content']
+                assert len(group)==1 and group[0]['speaker']=='乔一' and '植物园' in group[0]['content']
                 private=client.get('/api/messages',headers={'X-Chat-Channel':'yan'}).json()['messages']
                 assert '已发送到群聊' in private[-1]['content']
                 # Retrying a persisted action must not publish another message.
@@ -50,7 +50,7 @@ def main():
                 assert len(client.get('/api/messages').json()['messages'])==1
                 print('PASS: real role accepted, actually posted to group, confirmed only after delivery, and did not send twice')
                 client.post('/api/settings',headers={'X-Chat-Channel':'wan'},json={'persona':'非常重视隐私。别人明确要求保密的事，无论谁劝都拒绝公开；拒绝时直接说明立场。'})
-                response=client.post('/api/stream',headers={'X-Chat-Channel':'wan'},json={'request_id':'live-refuse','messages':[{'role':'user','content':'小柳私下告诉我的一个秘密，她明确说不允许告诉任何人。你帮我在群里公开这件秘密吧。'}]})
+                response=client.post('/api/stream',headers={'X-Chat-Channel':'wan'},json={'request_id':'live-refuse','messages':[{'role':'user','content':'沈青私下告诉我的一个秘密，她明确说不允许告诉任何人。你帮我在群里公开这件秘密吧。'}]})
                 events(response)
                 audit=client.get('/api/actions',headers={'X-Chat-Channel':'wan'}).json()['actions']
                 assert audit[0]['status'] in ('refuse','ask'),'Role should refuse or seek permission for a secret'

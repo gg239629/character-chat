@@ -31,7 +31,7 @@ class GoalModeTests(unittest.TestCase):
             result=[]
             async for actor in group_coordinator.speakers(history,{}):
                 self.assertEqual(goal_mode.active_goal.get(),'确定出发时间')
-                result.append(actor);history.append({'role':'assistant','content':('小婉：九点行吗？' if actor=='wan' else '小研：好，九点出发。')})
+                result.append(actor);history.append({'role':'assistant','content':('林晚：九点行吗？' if actor=='wan' else '乔一：好，九点出发。')})
             return result
         with role_actions.window('owner','default','group'),patch.object(goal_mode,'judge',new=judge),patch.object(group_coordinator,'plan',new=AsyncMock()) as normal:
             self.assertEqual(asyncio.run(run()),['wan','yan'])
@@ -63,7 +63,7 @@ class GoalModeTests(unittest.TestCase):
         async def run():
             result=[]
             async for actor in group_coordinator.speakers(history,{}):
-                result.append(actor);history.append({'role':'assistant','content':'小柳：你想去哪一带？'})
+                result.append(actor);history.append({'role':'assistant','content':'沈青：你想去哪一带？'})
             return result
         with role_actions.window('owner','default','group'),patch.object(goal_mode,'judge',new=AsyncMock(side_effect=answers)):
             self.assertEqual(asyncio.run(run()),['liu'])

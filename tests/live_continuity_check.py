@@ -38,11 +38,11 @@ def main():
                     assert client.post('/api/settings',headers={'X-Chat-Channel':role},json={'persona':persona,'public_persona':'喜欢帮忙，乐意接话' if role=='wan' else '话少，没有直接问自己就默读','max_tokens':250}).status_code==200
                 turn(client,'wan','request-one','请现在在群里只发一个数字1，没有隐私，你可以直接发。')
                 group=client.get('/api/messages').json()['messages']
-                assert any(m['speaker']=='小婉' and '1' in m['content'] for m in group),'Role did not send requested number'
-                done=turn(client,'group','why-one','小婉，你发1干嘛？')
+                assert any(m['speaker']=='林晚' and '1' in m['content'] for m in group),'Role did not send requested number'
+                done=turn(client,'group','why-one','林晚，你发1干嘛？')
                 latest=[m for m in done['messages'] if m['role']=='assistant' and m['id']!=group[-1]['id']]
-                assert latest and latest[0]['speaker']=='小婉','Addressed actor did not react'
-                assert all(m['speaker']=='小婉' for m in latest),'Quiet roles unnecessarily interrupted'
+                assert latest and latest[0]['speaker']=='林晚','Addressed actor did not react'
+                assert all(m['speaker']=='林晚' for m in latest),'Quiet roles unnecessarily interrupted'
                 print('PASS real group: same actor connects private request to public reaction; other roles remain silent')
                 done=turn(client,'wan','recall-one','我刚让你发完又在群里问你发1干嘛，你怎么看我这番操作？')
                 reply=done['messages'][-1]['content']

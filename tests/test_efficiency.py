@@ -24,7 +24,7 @@ from backend.app.infrastructure import storage
 class EfficiencyTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.store=storage.Store('sqlite:///'+(Path(self.tmp.name)/'test.db').as_posix())
-        self.store.ensure('owner','default',{'recent_log':[],'scene_state':{'小婉':'卧室·看书'}})
+        self.store.ensure('owner','default',{'recent_log':[],'scene_state':{'林晚':'卧室·看书'}})
         self.patch=patch.object(storage,'_STORE',self.store);self.patch.start()
         for role in actors.ROLES:
             with actors.role_scope('owner','default',role):chat_history.bootstrap()
@@ -33,18 +33,18 @@ class EfficiencyTests(unittest.TestCase):
         self.patch.stop();self.store.engine.dispose();self.tmp.cleanup()
 
     def test_memory_excludes_current_ids_compacts_metadata_and_preserves_other_channel(self):
-        chat_history.bootstrap();chat_history.append('public',0,'assistant','小婉：我们周末去植物园吧。','小婉')
+        chat_history.bootstrap();chat_history.append('public',0,'assistant','林晚：我们周末去植物园吧。','林晚')
         original=chat_history.messages()[-1]
-        with actors.role_scope('owner','default','wan'):chat_history.append('private',0,'user','只告诉小婉的植物园秘密')
+        with actors.role_scope('owner','default','wan'):chat_history.append('private',0,'user','只告诉林晚的植物园秘密')
         memory=role_memory.remember('owner','default','wan','植物园',True,exclude_ids=[original['id']],exclude_texts=[original['content']])
         rendered=role_memory.render(memory)
-        self.assertNotIn(original['content'],rendered);self.assertIn('只告诉小婉',rendered)
+        self.assertNotIn(original['content'],rendered);self.assertIn('只告诉林晚',rendered)
         for key in ('conversation_id','visibility','audience','actor_id','source_ids'):self.assertNotIn('"'+key+'"',rendered)
         raw=json.dumps(memory['events'],ensure_ascii=False)
         self.assertLess(len(rendered.split('\n')[-1]),len(raw))
 
     def test_peer_question_changes_retrieval_and_budget_is_adaptive(self):
-        messages=[{'role':'user','content':'周末去哪里？'},{'role':'assistant','content':'小研：小婉，你上次说的兰花展具体几点？'}]
+        messages=[{'role':'user','content':'周末去哪里？'},{'role':'assistant','content':'乔一：林晚，你上次说的兰花展具体几点？'}]
         query=role_memory.query_for(messages)
         self.assertIn('兰花展',query);self.assertIn('周末去哪里',query)
         self.assertGreater(role_memory.adaptive_budget(query),role_memory.adaptive_budget('早上好'))
@@ -83,7 +83,7 @@ class EfficiencyTests(unittest.TestCase):
         with role_actions.window('owner', 'default', 'wan') as channel:
             for index in range(4):
                 chat_history.append(str(index), 0, 'user', f'{index}: ' + '记录' * 175)
-                chat_history.append(str(index), 1, 'assistant', '已记录', '小婉')
+                chat_history.append(str(index), 1, 'assistant', '已记录', '林晚')
             current = [{'role': 'user', 'content': '好'}]
             system = [{'role': 'system', 'content': '固定人设'}]
             with (
@@ -109,7 +109,7 @@ class EfficiencyTests(unittest.TestCase):
         ):
             for index in range(4):
                 chat_history.append(str(index), 0, 'user', f'{index}: ' + '记录' * 175)
-                chat_history.append(str(index), 1, 'assistant', '已记录', '小婉')
+                chat_history.append(str(index), 1, 'assistant', '已记录', '林晚')
             with self.assertRaises(ValueError):
                 prompt_history.prepare('owner', 'default', 'wan', False,
                                        [{'role': 'user', 'content': '字' * 3000}],
@@ -156,7 +156,7 @@ class EfficiencyTests(unittest.TestCase):
         with role_actions.window('owner', 'default', 'group'):
             for index in range(50):
                 chat_history.append(f'turn-{index}', 0, 'user', f'闲聊第{index}轮 ' + '日常' * 210)
-                chat_history.append(f'turn-{index}', 1, 'assistant', '好的' * 210, '小婉')
+                chat_history.append(f'turn-{index}', 1, 'assistant', '好的' * 210, '林晚')
             _, payload = server.actor_payload('wan', [
                 {'role': 'user', 'content': '上次植物园约定后来怎么处理的？'},
             ], True)
@@ -179,7 +179,7 @@ class EfficiencyTests(unittest.TestCase):
         token=group_coordinator.discussion_state.set({'last_speaker':'wan','messages_this_exchange':1,'declined_current_context':[]})
         try:
             with patch.object(role_actions,'ask_json',new=AsyncMock()) as ask:
-                result=asyncio.run(group_coordinator.plan([{'role':'assistant','content':'小婉：小研，你觉得几点合适？'}],{}))
+                result=asyncio.run(group_coordinator.plan([{'role':'assistant','content':'林晚：乔一，你觉得几点合适？'}],{}))
                 self.assertEqual(result,['yan']);ask.assert_not_awaited()
         finally:group_coordinator.discussion_state.reset(token)
 
@@ -195,8 +195,8 @@ class EfficiencyTests(unittest.TestCase):
 
     def test_scene_without_action_does_not_call_provider_but_action_still_does(self):
         with role_actions.window('owner','default','group'),patch('openai.OpenAI') as provider:
-            state=server.update_scene_state([{'role':'user','content':'早上好'},{'role':'assistant','content':'小婉：我在外面跑步。'}])
-            self.assertEqual(state['小婉'],'卧室·看书');provider.assert_not_called()
+            state=server.update_scene_state([{'role':'user','content':'早上好'},{'role':'assistant','content':'林晚：我在外面跑步。'}])
+            self.assertEqual(state['林晚'],'卧室·看书');provider.assert_not_called()
         fake=MagicMock();fake.__enter__.return_value=fake
         def extract(**kwargs):
             source=json.loads(kwargs['messages'][1]['content'])['messages'][0]['source_id']
@@ -205,8 +205,8 @@ class EfficiencyTests(unittest.TestCase):
                 'status':'厨房·煮粥','position':{'place':'厨房'}}]})))])
         fake.chat.completions.create.side_effect=extract
         with role_actions.window('owner','default','group'),patch('openai.OpenAI',return_value=fake):
-            scene=server.update_scene_state([{'role':'assistant','content':'小婉：（走进厨房煮粥）'}],cfg_override={'api_key':'fake','model':'test','base_url':''})
-            self.assertEqual(scene['小婉'],'厨房·煮粥');fake.chat.completions.create.assert_called_once()
+            scene=server.update_scene_state([{'role':'assistant','content':'林晚：（走进厨房煮粥）'}],cfg_override={'api_key':'fake','model':'test','base_url':''})
+            self.assertEqual(scene['林晚'],'厨房·煮粥');fake.chat.completions.create.assert_called_once()
 
     def test_usage_never_persists_content_is_batched_isolated_and_cache_is_counted(self):
         with model_usage.Measure('character',{'model':'test'},[{'role':'user','content':'must-not-store-secret'}]) as meter:
@@ -246,7 +246,7 @@ class EfficiencyTests(unittest.TestCase):
             seen.append(kwargs)
             if 'stream_options' in kwargs:raise Unsupported('stream_options is not supported')
             async def chunks():
-                yield S(choices=[S(delta=S(content='小研：早上好。'))])
+                yield S(choices=[S(delta=S(content='乔一：早上好。'))])
                 yield S(choices=[],usage=S(prompt_tokens=99,completion_tokens=8,prompt_tokens_details=S(cached_tokens=30)))
             return chunks()
         async def close():pass
@@ -266,7 +266,7 @@ class EfficiencyTests(unittest.TestCase):
         self.assertEqual(cfg['model'],'original')
 
     def test_fact_replacement_requires_explicit_original_evidence_and_keeps_history(self):
-        records=[{'id':str(i),'who':'他' if i%2==0 else '小婉','text':'植物园改到周日去。' if i==0 else '普通日常聊天','saved_at':'2026-11-01T08:00:00+08:00'} for i in range(50)]
+        records=[{'id':str(i),'who':'他' if i%2==0 else '林晚','text':'植物园改到周日去。' if i==0 else '普通日常聊天','saved_at':'2026-11-01T08:00:00+08:00'} for i in range(50)]
         storage.write_document('pending_archive',records)
         storage.write_document('important_facts',[{'id':'old','key':'植物园:日期','text':'植物园周六去','status':'active'}])
         response={'summary':'原本植物园周六出行，现明确改到周日，尚未出发。','facts':[{'text':'植物园改到周日去','key':'植物园:日期','status':'active','evidence':'植物园改到周日去。'}]}

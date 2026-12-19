@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import IconButton from './IconButton.vue';
 import { useModal } from '../modal';
-import { ref,onMounted } from 'vue';import { api,json,type Scope } from '../api';import type { Settings,Profile } from '../types';
+import { ref,onMounted } from 'vue';import { api,json,type Scope } from '../api';import { formatChannelTitle, type Settings, type Profile } from '../types';
 const dialog=ref<HTMLElement>();
 const props=defineProps<{scope:Scope;showStatus:boolean;initialTab?:string}>(),emit=defineEmits<{close:[];changed:[];clear:[];status:[value:boolean]}>();
 const tab=ref(props.initialTab||'模型'),page=ref(0),status=ref(''),loading=ref(true),busy=ref(false),cfg=ref<Settings>(),profile=ref<Profile>({title:'',avatar:''});
 async function action(work:()=>Promise<void>){if(busy.value)return;busy.value=true;status.value='正在处理…';try{await work();}catch(e){status.value=(e as Error).message;}finally{busy.value=false;}}
-onMounted(async()=>{try{const [settings,info]=await Promise.all([api<Settings>('/api/settings',{},props.scope),api<Profile>('/api/conversation/profile',{},props.scope)]);cfg.value={...settings,api_key:''};profile.value=info;}catch(e){status.value=(e as Error).message;}finally{loading.value=false;}});
+onMounted(async()=>{try{const [settings,info]=await Promise.all([api<Settings>('/api/settings',{},props.scope),api<Profile>('/api/conversation/profile',{},props.scope)]);cfg.value={...settings,api_key:''};profile.value={...info,title:formatChannelTitle(props.scope.channel,info.title)};}catch(e){status.value=(e as Error).message;}finally{loading.value=false;}});
 function save(){return action(async()=>{cfg.value={...await api<Settings>('/api/settings',{method:'POST',body:json(props.scope.channel==='group'?Object.fromEntries(Object.entries(cfg.value||{}).filter(([key])=>!['base_voice','reply_mode'].includes(key))):Object.fromEntries(Object.entries(cfg.value||{}).filter(([key])=>key!=='goal_mode')))},props.scope),api_key:''};status.value=tab.value==='回复'&&cfg.value.reply_mode==='voice'&&!cfg.value.speech_enabled?'已保存；全局语音未开启，目前仍会文字回复':'已保存';emit('changed');});}
 function test(){return action(async()=>{const result=await api<{model:string;error?:string}>('/api/test',{method:'POST',body:json(cfg.value),signal:AbortSignal.timeout(120000)},props.scope);if(result.error)throw Error(result.error);status.value='连接正常 · '+result.model;});}
 function saveProfile(){return action(async()=>{profile.value=await api<Profile>('/api/conversation/profile',{method:'PUT',body:json({title:profile.value.title,avatar:profile.value.avatar})},props.scope);status.value='已保存';emit('changed');});}

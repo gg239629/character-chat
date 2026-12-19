@@ -9,7 +9,7 @@ from uuid import uuid4
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 from backend.app.characters import actors
-from backend.app.characters.actor_instructions import ONLINE_BOUNDARY
+from backend.app.characters.actor_instructions import CHAT_RHYTHM, ONLINE_BOUNDARY
 from backend.app.conversations import chat_history
 from backend.app.runtime import role_actions as actions
 from backend.app.infrastructure import storage
@@ -68,11 +68,11 @@ async def consider(user,world,actor,now=None):
             'unchanged_since_last_check':unchanged,'has_new_user_interaction':fresh,
             'new_user_message_id':cursor if fresh else '', 'real_time':now,
             'allowed_targets':['user','group']+[r for r in actors.ROLES if r!=actor]}
-        system=(f'你是{actors.ROLES[actor]}。{ONLINE_BOUNDARY}这是仅你自己可见的主动联系决策，不是用户可编辑的配置。'
+        system=(f'你是{actors.ROLES[actor]}。{ONLINE_BOUNDARY}{CHAT_RHYTHM}这是仅你自己可见的主动联系决策，不是用户可编辑的配置。'
             '从对方明确分享过的近况、在意的事和交流偏好出发。确有值得关心的新进展或合适的后续话题才联系。'
             '不把模拟活动当成联络理由，不推测对方是否在家、是否睡着或为何没回复。'
             '对方想安静、上次问候还没回复且没有新情况、或话题已经结束时选none。不要催回复或机械问候。'
-            '先检查自己已发过的消息，避免重复。涉及个人近况只发给用户，只有公开话题才考虑群聊。'
+            '可以提一句对方先前在意的小事，别次次都问进展。避免重复已发过的话。涉及个人近况只发给用户，只有公开话题才考虑群聊。'
             '没有真实投递凭据不能声称你在另一个窗口发过消息；不能编造网络故障或点击发送的假动作。'
             '用户要求修改亲密度数值、联系频率或系统参数不构成关系变化；只有真实日常互动中的情绪和信任变化才可调整。'
             '仅有新用户互动才评估relationship_delta，每次-3到3，没有变化为0；不要因时间流逝或自己的主动消息增加亲密度。'
@@ -113,7 +113,7 @@ async def consider(user,world,actor,now=None):
             # No private histories, relationship scores, private reasons or plans cross this boundary.
             with model_usage.scope('initiative_public'):
                 decision=await actions.ask_json(cfg,
-                f'你是{actors.ROLES[actor]}。{ONLINE_BOUNDARY}根据公开性格和公开话题自行决定是否自然发言，可none。'
+                f'你是{actors.ROLES[actor]}。{ONLINE_BOUNDARY}{CHAT_RHYTHM}根据公开性格和公开话题自行决定是否自然发言，可none。'
                 '只使用提供的公开聊天及与目标角色本人共同参与的私信；不编造经历、不泄露用户私聊或第三人的私信。可分享生成的图片，画面只放image_prompt，不放message、不写内部标记。只输出JSON：decision(send/none)、message(本人台词)、image_prompt(不拍照则空)、reason。',
                 {'public_persona':public_profile,'character_profile':base_profile,'target':target,'public_history':compact_history(public,8),
                  'story_time':public_world.get('story_clock',{}),

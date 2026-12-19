@@ -13,6 +13,26 @@ import server
 from backend.app.infrastructure import storage
 
 
+class CompanionIdentityTests(unittest.TestCase):
+    def test_previous_names_keep_their_channel_and_history(self):
+        from backend.app.characters.role_routing import current_label, last_speaker
+        messages = [{'role': 'user', 'content': '小研，你觉得呢？'},
+                    {'role': 'assistant', 'content': '小研：我喜欢林晚的主意。'}]
+        self.assertEqual(actors.candidates(messages)[0], 'yan')
+        self.assertEqual(last_speaker(messages), '乔一')
+        self.assertEqual(current_label('小柳：小婉说得对。'), '沈青：小婉说得对。')
+        self.assertEqual(actors.normalize_reply('小婉：嗯。', '林晚'), '林晚：嗯。')
+
+    def test_only_latest_companion_turn_controls_question_reminder(self):
+        from backend.app.characters.engine import last_reply_asked
+        messages = [{'role': 'assistant', 'content': '乔一：后来呢？'},
+                    {'role': 'user', 'content': '我没敢动'}]
+        self.assertTrue(last_reply_asked(messages))
+        messages.extend([{'role': 'assistant', 'content': '沈青：它眼光不错。'},
+                         {'role': 'user', 'content': '真的？'}])
+        self.assertFalse(last_reply_asked(messages))
+
+
 class ActorTests(unittest.TestCase):
     def setUp(self):
         from unittest.mock import AsyncMock
@@ -22,7 +42,7 @@ class ActorTests(unittest.TestCase):
         self.addCleanup(self.coordinator_patch.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.store = storage.Store('sqlite:///' + (Path(self.tmp.name)/'chat.db').as_posix())
-        self.store.ensure('owner','default',{'scene_state':{'在场人物':'小婉、小研、小柳'},'recent_log':[]})
+        self.store.ensure('owner','default',{'scene_state':{'在场人物':'林晚、乔一、沈青'},'recent_log':[]})
         self.patches = [patch.object(storage,'_STORE',self.store),
             patch.dict('os.environ',{'RUN_MAINTENANCE_WORKER':'false','APP_ENCRYPTION_KEY':Fernet.generate_key().decode()})]
         for item in self.patches:
@@ -35,9 +55,9 @@ class ActorTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_schedule_respects_target_and_presence(self):
-        self.assertEqual(actors.choose([{'role':'user','content':'小研你呢'}],{}),['yan'])
-        self.assertEqual(actors.choose([{'role':'user','content':'你们各自说说'}],{'在场人物':'小婉、小柳'}),['wan','liu'])
-        self.assertEqual(actors.normalize_reply('小研：自己的话\n小柳：不该说的话','小研'),'小研：自己的话')
+        self.assertEqual(actors.choose([{'role':'user','content':'乔一你呢'}],{}),['yan'])
+        self.assertEqual(actors.choose([{'role':'user','content':'你们各自说说'}],{'在场人物':'林晚、沈青'}),['wan','liu'])
+        self.assertEqual(actors.normalize_reply('乔一：自己的话\n沈青：不该说的话','乔一'),'乔一：自己的话')
 
     def test_encrypted_keys_and_role_config(self):
         with TestClient(server.app) as client:
@@ -79,7 +99,7 @@ class ActorTests(unittest.TestCase):
                     message['role']=='system' and message['content'].startswith('你只扮演'+name)
                     for message in kwargs['messages']))
                 async def chunks():
-                    yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=name+'：'+{'小婉':'周六一起看电影。','小研':'我想去书店选一本书。','小柳':'我更想去植物园看花。'}[name]))])
+                    yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=name+'：'+{'林晚':'周六一起看电影。','乔一':'我想去书店选一本书。','沈青':'我更想去植物园看花。'}[name]))])
                 return chunks()
             async def close():
                 pass
@@ -92,7 +112,7 @@ class ActorTests(unittest.TestCase):
                 result=client.post('/api/stream',json=body)
                 self.assertIn('"done": true',result.text)
                 self.assertEqual([m for m,_ in calls],['model-wan','model-yan','model-liu'])
-                self.assertIn('小婉：周六一起看电影。',json.dumps(calls[1][1],ensure_ascii=False))
+                self.assertIn('林晚：周六一起看电影。',json.dumps(calls[1][1],ensure_ascii=False))
                 # The stream only queues maintenance; execute it explicitly for this unit test.
                 from backend.app.infrastructure import maintenance
                 from sqlalchemy import select
@@ -115,14 +135,14 @@ class ActorTests(unittest.TestCase):
             raise RuntimeError('offline')
         fake=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=broken)))
         with TestClient(server.app) as client,patch.object(server,'load_config',return_value={'api_key':'fake','model':'test','temperature':.2}),patch.object(server,'make_client',return_value=fake):
-            result=client.post('/api/stream',json={'request_id':'failed-turn','messages':[{'role':'user','content':'小研你好'}]})
+            result=client.post('/api/stream',json={'request_id':'failed-turn','messages':[{'role':'user','content':'乔一你好'}]})
             self.assertIn('"error"',result.text)
             self.assertEqual(len(client.get('/api/messages').json()['messages']),1)
             self.assertTrue(chat_history.claim('next-turn'))
             chat_history.release('next-turn')
 
     def test_browser_import_and_bootstrap_do_not_duplicate(self):
-        storage.append_log([{'who':'他','text':'旧对话'},{'who':'小研','text':'旧回复'}])
+        storage.append_log([{'who':'他','text':'旧对话'},{'who':'乔一','text':'旧回复'}])
         with TestClient(server.app) as client:
             self.assertEqual(len(client.get('/api/messages').json()['messages']),2)
             payload={'messages':[{'role':'user','content':'新消息'}]}
@@ -138,7 +158,7 @@ class ActorTests(unittest.TestCase):
             if len(calls)>1:
                 raise RuntimeError('second actor offline')
             async def chunks():
-                yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content='小婉：我的回复已经完成。'))])
+                yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content='林晚：我的回复已经完成。'))])
             return chunks()
         fake=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
         with TestClient(server.app) as client,patch.object(server,'load_config',return_value={'api_key':'fake','model':'test','temperature':.2}),patch.object(server,'make_client',return_value=fake):
@@ -146,7 +166,7 @@ class ActorTests(unittest.TestCase):
             self.assertIn('"error"',response.text)
             messages=client.get('/api/messages').json()['messages']
             self.assertEqual(len(messages),2)
-            self.assertEqual(messages[-1]['speaker'],'小婉')
+            self.assertEqual(messages[-1]['speaker'],'林晚')
             self.assertEqual(len(client.get('/api/memory/export').json()['recent_log']),2)
             self.assertTrue(chat_history.claim('after-partial'))
             chat_history.release('after-partial')
@@ -193,10 +213,10 @@ class ActorTests(unittest.TestCase):
     def test_previews_unread_read_cursor_and_isolation(self):
         chat_history.bootstrap()
         chat_history.append('preview',0,'user','你好')
-        chat_history.append('preview',1,'assistant','小研：下午好','小研')
+        chat_history.append('preview',1,'assistant','乔一：下午好','乔一')
         with TestClient(server.app) as client:
             activity=client.get('/api/conversations').json()[0]['activity']['group']
-            self.assertEqual(activity['preview'],'小研：下午好')
+            self.assertEqual(activity['preview'],'乔一：下午好')
             self.assertEqual(activity['unread'],1)
             last=client.get('/api/messages').json()['messages'][-1]['id']
             self.assertEqual(client.post('/api/messages/read',json={'message_id':last}).status_code,200)
@@ -206,9 +226,9 @@ class ActorTests(unittest.TestCase):
     def test_read_cursor_keeps_preview_and_only_counts_new_replies(self):
         chat_history.bootstrap()
         chat_history.append('read-one',0,'user','你好')
-        chat_history.append('read-one',1,'assistant','小研：第一条回复','小研')
+        chat_history.append('read-one',1,'assistant','乔一：第一条回复','乔一')
         first=chat_history.messages()[-1]
-        chat_history.append('read-two',0,'assistant','小研：第二条回复','小研')
+        chat_history.append('read-two',0,'assistant','乔一：第二条回复','乔一')
         second=chat_history.messages()[-1]
         with TestClient(server.app) as client:
             self.assertEqual(client.get('/api/conversations').json()[0]['activity']['group']['unread'],2)
@@ -218,15 +238,15 @@ class ActorTests(unittest.TestCase):
             client.post('/api/messages/read',json={'message_id':first['id']})
             activity=client.get('/api/conversations').json()[0]['activity']['group']
             self.assertEqual(activity['unread'],0)
-            self.assertEqual(activity['preview'],'小研：第二条回复')
-            chat_history.append('read-three',0,'assistant','小研：新消息','小研')
+            self.assertEqual(activity['preview'],'乔一：第二条回复')
+            chat_history.append('read-three',0,'assistant','乔一：新消息','乔一')
             activity=client.get('/api/conversations').json()[0]['activity']['group']
             self.assertEqual(activity['unread'],1)
             self.assertEqual(activity['incoming_at'],activity['updated_at'])
 
     def test_private_state_updates_world_without_sharing_private_context(self):
         from unittest.mock import MagicMock
-        state={'时间':'下午','地点':'厨房','在场人物':'小研','小婉':'未知','小研':'已到厨房，正在喝水','小柳':'未知','主要交谈角色':'小研','上一段停在':'私密约定'}
+        state={'时间':'下午','地点':'厨房','在场人物':'乔一','林晚':'未知','乔一':'已到厨房，正在喝水','沈青':'未知','主要交谈角色':'乔一','上一段停在':'私密约定'}
         model=MagicMock()
         model.__enter__.return_value=model
         def extract(**kwargs):
@@ -238,7 +258,7 @@ class ActorTests(unittest.TestCase):
         world=server.chat_world.set({'id':'default','channel':'yan','data':self.store.read('owner','default')})
         try:
             with actors.role_scope('owner','default','yan'),patch('openai.OpenAI',return_value=model):
-                server.update_scene_state([{'role':'user','content':'你到厨房了吗？'},{'role':'assistant','content':'小研：（走进厨房喝水）已经到了。'}],cfg_override={'api_key':'fake','model':'test','base_url':''})
+                server.update_scene_state([{'role':'user','content':'你到厨房了吗？'},{'role':'assistant','content':'乔一：（走进厨房喝水）已经到了。'}],cfg_override={'api_key':'fake','model':'test','base_url':''})
         finally:
             server.chat_world.reset(world)
         public=self.store.read('owner','default')
@@ -252,15 +272,15 @@ class ActorTests(unittest.TestCase):
 
     def test_all_windows_share_live_status_ignore_legacy_private_scenes(self):
         self.store.mutate('owner', 'default', lambda data: data.update(
-            scene_state={'时间':'下午','地点':'客厅','小研':'在客厅'},
+            scene_state={'时间':'下午','地点':'客厅','乔一':'在客厅'},
             role_states={'yan':{'status':'正在厨房喝水','source':'private'}}))
         with actors.role_scope('owner','default','yan'):
-            storage.write_document('scene_state', {'时间':'昨天','小研':'在公园'})
+            storage.write_document('scene_state', {'时间':'昨天','乔一':'在公园'})
         with TestClient(server.app) as client:
             states=[client.get('/api/info',headers={'X-Chat-Channel':channel}).json()['scene_state']
                     for channel in ['group','wan','yan','liu']]
             self.assertTrue(all(state==states[0] for state in states))
-            self.assertEqual(states[0]['小研'],'正在厨房喝水')
+            self.assertEqual(states[0]['乔一'],'正在厨房喝水')
             exported=client.get('/api/memory/export',headers={'X-Chat-Channel':'yan'}).json()
             self.assertEqual(exported['scene_state'],states[0])
         token=server.chat_world.set({'id':'default','channel':'yan','data':{}})
@@ -270,30 +290,30 @@ class ActorTests(unittest.TestCase):
                 self.assertIn('正在厨房喝水',dynamic)
                 self.assertNotIn('在公园',dynamic)
                 self.store.mutate('owner','default',lambda data:data['role_states']['yan'].update(status='已回卧室'))
-                self.assertEqual(server.displayed_scene()['小研'],'已回卧室')
+                self.assertEqual(server.displayed_scene()['乔一'],'已回卧室')
         finally:
             server.chat_world.reset(token)
 
     def test_group_scene_refresh_preserves_unchanged_private_state(self):
         from unittest.mock import MagicMock
         self.store.mutate('owner','default',lambda data:data.update(
-            scene_state={'时间':'下午','地点':'客厅','小研':'在客厅','小婉':'坐着'},
+            scene_state={'时间':'下午','地点':'客厅','乔一':'在客厅','林晚':'坐着'},
             role_states={'yan':{'status':'厨房喝水','source':'private'}}))
-        state={'时间':'下午','地点':'客厅','小研':'厨房喝水','小婉':'站起身'}
+        state={'时间':'下午','地点':'客厅','乔一':'厨房喝水','林晚':'站起身'}
         model=MagicMock();model.__enter__.return_value=model
         def extract(**kwargs):
             source=json.loads(kwargs['messages'][1]['content'])['messages'][0]['source_id']
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({'events':[{
-                'source_id':source,'actor':'wan','evidence':'小婉站起身','status':'站起身'}]},ensure_ascii=False)))])
+                'source_id':source,'actor':'wan','evidence':'林晚站起身','status':'站起身'}]},ensure_ascii=False)))])
         model.chat.completions.create.side_effect=extract
         token=server.chat_world.set({'id':'default','channel':'group','data':{}})
         try:
             with patch('openai.OpenAI',return_value=model):
-                server.update_scene_state([{'role':'user','content':'小婉站起身'}],cfg_override={'api_key':'fake','model':'test','base_url':''})
+                server.update_scene_state([{'role':'user','content':'林晚站起身'}],cfg_override={'api_key':'fake','model':'test','base_url':''})
             public=self.store.read('owner','default')
             self.assertEqual(public['role_states']['yan']['status'],'厨房喝水')
-            self.assertEqual(public['scene_state']['小研'],'在客厅')
-            self.assertEqual(server.displayed_scene()['小婉'],'站起身')
+            self.assertEqual(public['scene_state']['乔一'],'在客厅')
+            self.assertEqual(server.displayed_scene()['林晚'],'站起身')
         finally:
             server.chat_world.reset(token)
 
@@ -301,7 +321,7 @@ class ActorTests(unittest.TestCase):
     def test_one_person_timeline_links_private_request_and_group_response(self):
         with actors.role_scope('owner','default','wan'):
             chat_history.append('private-request',0,'user','去群里发个1')
-        chat_history.append('public-post',0,'assistant','小婉：1','小婉')
+        chat_history.append('public-post',0,'assistant','林晚：1','林晚')
         chat_history.append('public-question',0,'user','发1干嘛')
         for role in ['wan','yan']:
             with actors.role_scope('owner','default',role):
@@ -309,15 +329,15 @@ class ActorTests(unittest.TestCase):
         _,payload=self._payload('wan',[{'role':'user','content':'你怎么不说话了'}])
         timeline=next(m['content'] for m in payload if m['content'].startswith('本轮跨窗口时间线'))
         self.assertIn('未经授权不得在群聊公开',timeline)
-        self.assertLess(timeline.index('去群里发个1'),timeline.index('小婉：1'))
-        self.assertLess(timeline.index('小婉：1'),timeline.index('发1干嘛'))
+        self.assertLess(timeline.index('去群里发个1'),timeline.index('林晚：1'))
+        self.assertLess(timeline.index('林晚：1'),timeline.index('发1干嘛'))
         self.assertNotIn('only-secret-yan',json.dumps(payload,ensure_ascii=False))
         _,other=self._payload('yan',[{'role':'user','content':'你好'}])
         self.assertNotIn('去群里发个1',json.dumps(other,ensure_ascii=False))
 
     def test_group_each_role_can_speak_or_remain_silent(self):
         calls=[]
-        replies={'wan':actors.SILENCE,'yan':'小研：我想去植物园。','liu':actors.SILENCE}
+        replies={'wan':actors.SILENCE,'yan':'乔一：我想去植物园。','liu':actors.SILENCE}
         def model(cfg):
             async def create(**kwargs):
                 role=cfg['model'];calls.append((role,kwargs['messages']))
@@ -333,9 +353,9 @@ class ActorTests(unittest.TestCase):
             with patch.object(server,'make_client',side_effect=model),patch.object(server,'update_scene_state'),patch.object(server.long_memory,'refresh_summary'):
                 result=client.post('/api/stream',json={'request_id':'mixed','messages':[{'role':'user','content':'周末呢'}]})
                 messages=client.get('/api/messages').json()['messages']
-                self.assertEqual([m['speaker'] for m in messages if m['role']=='assistant'],['小研'])
+                self.assertEqual([m['speaker'] for m in messages if m['role']=='assistant'],['乔一'])
                 self.assertNotIn(actors.SILENCE,result.text)
-                self.assertIn('小研：我想去植物园。',json.dumps(calls[-1][1],ensure_ascii=False))
+                self.assertIn('乔一：我想去植物园。',json.dumps(calls[-1][1],ensure_ascii=False))
                 replies.update({role:actors.SILENCE for role in actors.ROLES})
                 result=client.post('/api/stream',json={'request_id':'silent','messages':[{'role':'user','content':'不用回答，我记下了'}]})
                 self.assertIn('"no_reply": true',result.text)
@@ -370,7 +390,7 @@ class ActorTests(unittest.TestCase):
             for channel in ['group','wan','yan','liu']:
                 with self.subTest(channel=channel),role_actions.window('owner','default',channel):
                     chat_history.bootstrap()
-                    chat_history.append('clear-old-'+channel,0,'assistant','旧消息','小研')
+                    chat_history.append('clear-old-'+channel,0,'assistant','旧消息','乔一')
                     original=chat_history.messages()
                     memory=storage.memory_pack()['recent_log']
                     headers={'X-Chat-Channel':channel}
@@ -386,7 +406,7 @@ class ActorTests(unittest.TestCase):
                     self.assertEqual(imported.json()['messages'],[])
                     self.assertEqual(chat_history.messages(),original)
                     self.assertEqual(storage.memory_pack()['recent_log'],memory)
-                    chat_history.append('clear-new-'+channel,0,'assistant','清除后真正的新消息','小研')
+                    chat_history.append('clear-new-'+channel,0,'assistant','清除后真正的新消息','乔一')
                     messages=client.get('/api/messages',headers=headers).json()['messages']
                     self.assertEqual([m['content'] for m in messages],['清除后真正的新消息'])
                     self.assertEqual(client.get('/api/conversations').json()[0]['activity'][channel]['unread'],1)
@@ -395,11 +415,11 @@ class ActorTests(unittest.TestCase):
         with TestClient(server.app) as client:
             chat_history.bootstrap()
             with patch('backend.app.conversations.chat_history.time.time',return_value=2000000000):
-                chat_history.append('future-old',0,'assistant','旧消息','小研')
+                chat_history.append('future-old',0,'assistant','旧消息','乔一')
             with patch('backend.app.conversations.chat_history.time.time',return_value=1900000000):
                 self.assertEqual(client.post('/api/messages/clear-display').status_code,200)
                 self.assertEqual(client.get('/api/messages').json()['messages'],[])
-                chat_history.append('future-new',0,'assistant','新消息','小研')
+                chat_history.append('future-new',0,'assistant','新消息','乔一')
             messages=client.get('/api/messages').json()['messages']
             self.assertEqual([m['content'] for m in messages],['新消息'])
 
@@ -413,12 +433,12 @@ class ActorTests(unittest.TestCase):
                     message['role']=='system' and message['content'].startswith('你只扮演'+name)
                     for message in kwargs['messages']))
                 calls.append((name,kwargs['messages']))
-                if name=='小婉':
+                if name=='林晚':
                     # Previous role's actual message has already been committed, not a draft.
-                    self.assertTrue(any(message['speaker']=='小研' for message in chat_history.messages()))
-                    self.assertIn('小研：先去植物园。',json.dumps(kwargs['messages'],ensure_ascii=False))
+                    self.assertTrue(any(message['speaker']=='乔一' for message in chat_history.messages()))
+                    self.assertIn('乔一：先去植物园。',json.dumps(kwargs['messages'],ensure_ascii=False))
                 async def chunks():
-                    yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=name+'：'+('先去植物园。' if name=='小研' else '那我也同意。')))])
+                    yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=name+'：'+('先去植物园。' if name=='乔一' else '那我也同意。')))])
                 return chunks()
             async def close():pass
             return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)),close=close)
@@ -426,7 +446,7 @@ class ActorTests(unittest.TestCase):
             for role in actors.ROLES:client.post('/api/settings',headers={'X-Chat-Channel':role},json={'model':'test','api_key':'fake'})
             response=client.post('/api/stream',json={'request_id':'nominated-order','messages':[{'role':'user','content':'周末安排呢？'}]})
             self.assertIn('"done": true',response.text)
-            self.assertEqual([name for name,_ in calls],['小研','小婉'])
+            self.assertEqual([name for name,_ in calls],['乔一','林晚'])
             client.post('/api/stream',json={'request_id':'nominated-order','messages':[{'role':'user','content':'周末安排呢？'}]})
             self.assertEqual(planner.call_count,3)
 

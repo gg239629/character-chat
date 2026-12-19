@@ -1,4 +1,5 @@
 """Durable role intentions, cross-channel delivery and personality-driven contact."""
+from backend.app.characters.role_routing import NAME_PATTERN
 import asyncio
 from contextlib import contextmanager
 from datetime import datetime
@@ -83,7 +84,7 @@ def settings():
 
 def cross_target(text, actor, channel=None):
     import re
-    if re.search(r'(?:吗|没有|没|[?？])',text) and re.match(r'^\s*(?:小婉|小研|小柳).{0,16}(?:叫|喊|发|说|告诉)',text) and not re.search(r'帮我|替我|请你|你去|你帮|你问|你发',text):return None
+    if re.search(r'(?:吗|没有|没|[?？])',text) and re.match(rf'^\s*(?:{NAME_PATTERN}).{{0,16}}(?:叫|喊|发|说|告诉)',text) and not re.search(r'帮我|替我|请你|你去|你帮|你问|你发',text):return None
     if not re.search(r'发|说|问|告诉|转告|转发|联系|通知|聊|私信|叫|喊',text):
         return None
     delegated=[key for key,name in actors.ROLES.items() if key!=actor and
@@ -91,7 +92,7 @@ def cross_target(text, actor, channel=None):
     if len(delegated)==1:return delegated[0]
     if channel=='group' and re.search(r'(?:私信|私聊|单独|悄悄|单聊|私下).{0,12}(?:我|给我|发)|(?:给我|向我).{0,8}(?:私信|私聊|单聊)',text):
         return 'user'
-    if re.search(r'群里|群聊|群中|群内|大家一起',text):
+    if re.search(r'群里|群聊|群中|群内|大家一起|靠窗那桌',text):
         return 'group' if channel!='group' else None
     if channel!='group' and re.search(r'(?:叫|喊|通知).{0,5}(?:他们|她们|大家|你们).{0,8}(?:吃饭|吃面|来吃|开饭)',text):return 'group'
     names=[key for key,name in actors.ROLES.items() if key!=actor and (
@@ -290,7 +291,7 @@ async def requested(actor, target, messages, source):
         '目标为用户私聊时，只把message发到你自己与用户的私聊，不是在群里说一句代替私信。'
         'origin为群聊时，reply将公开给群里所有人，不披露私聊秘密或私人关系内容。')
     system+=('目标是另一角色时，你能真实私信对方，不必走到她面前，也不是替她操作手机。'
-        '“让小柳给我发消息/让她发个1”是把请求传给小柳，由她决定是否给用户发；不能误解成让你冒充小柳发送。'
+        '“让沈青给我发消息/让她发个1”是把请求传给沈青，由她决定是否给用户发；不能误解成让你冒充沈青发送。'
         '此时message要明确“用户让你给用户发消息/发个1”，不要把给用户写成给发送人自己。'
         '若用户要求收件角色在群里发言，recipient_task写{"type":"contact_group","message_hint":"群聊内容"}，message明确转达发到群聊。输出额外字段recipient_task：若用户要求收件角色联系用户，写{"type":"contact_user","message_hint":"1或最少必要内容"}；否则null。'
         '没有真实通信结果不能说已当面转告、已经喊到、对方不想发；这些不能靠动作叙述虚构。')
