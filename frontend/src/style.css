@@ -1339,7 +1339,6 @@ a.icon-button {
   white-space: nowrap;
 }
 
-.composer-status:empty { display: none; }
 .composer-status .icon-button {
   width: 32px;
   height: 32px;

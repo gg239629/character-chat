@@ -158,6 +158,11 @@ def allow_attempt(identity,limit=12,period=60):
 
 
 def login(name,password,previous_token='',endpoint=''):
+    return login_session(name, password, previous_token, endpoint)[0]
+
+
+def login_session(name, password, previous_token='', endpoint=''):
+    """Return the session token and the identity already checked in this transaction."""
     with Session(storage.get_store().engine) as db:
         row=db.scalar(select(Account).where(Account.name==name.strip().lower()).with_for_update())
         salt,digest=row.password_hash.split(':') if row else ('0'*32,'0'*64)
@@ -170,10 +175,11 @@ def login(name,password,previous_token='',endpoint=''):
                 db.execute(delete(Subscription).where(Subscription.user_id==previous.user_id,
                     Subscription.id==hashlib.sha256(endpoint.encode()).hexdigest()))
             db.delete(previous)
+        user_id, username = row.user_id, row.name
         token=secrets.token_urlsafe(32)
         db.add(LoginSession(token_hash=hashlib.sha256(token.encode()).hexdigest(),user_id=row.user_id,expires=time.time()+7*86400))
         db.execute(delete(LoginSession).where(LoginSession.expires<time.time()));db.commit()
-        return token
+        return token, user_id, username
 
 
 def identify(token):

@@ -36,6 +36,16 @@ class AccountFlowTests(unittest.TestCase):
     def login(self,name='alice',password='example-password-123'):
         return self.client.post('/api/auth/login',json={'username':name,'password':password})
 
+    def test_login_returns_current_public_session(self):
+        self.register()
+        response = self.login()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        status = self.client.get('/api/auth/status').json()
+        self.assertEqual(response.json(), {'ok': True, 'session': status})
+        self.assertTrue(status['logged_in'])
+        self.assertEqual(status['username'], 'alice')
+
     def test_invitation_and_modes(self):
         self.assertEqual(self.register(code='wrong').status_code,422)
         self.assertEqual(self.register().status_code,200)

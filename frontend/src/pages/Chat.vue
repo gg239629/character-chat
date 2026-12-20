@@ -48,11 +48,13 @@ const inspector = ref(window.innerWidth >= 1180 && localStorage.getItem(visibleK
 const wideChat = window.matchMedia('(min-width: 1025px)');
 const chat = ref<HTMLElement>();
 const sending = ref(0);
-const loading = ref(true);
 const polling = ref(false);
 const suggesting = ref(false);
 const options = ref<string[]>([]);
 const story = lastInbox(auth.scope).find(item => item.id === scope.world);
+// The inbox already distinguishes empty windows from chats with visible history.
+const activity = story?.activity?.[scope.channel];
+const loading = ref(!activity || !!activity.updated_at);
 const contact = scope.channel === 'group' ? story : story?.channels?.[scope.channel];
 const profile = ref<Profile>({
   title: formatChannelTitle(scope.channel, contact?.title),
@@ -486,7 +488,7 @@ onUnmounted(() => {
           <RouterLink :to="{ path: '/', query: { section: 'eval', scenario: selectedScenario.id } }">记录体验 <Icon name="next" :size="14" /></RouterLink>
         </div>
         <main ref="chat" class="chat-messages" @scroll.passive="markRead">
-          <p v-if="loading" class="muted empty">正在同步会话记录…</p>
+          <p v-if="loading && !timeline.messages.length" class="muted empty">正在同步会话记录…</p>
 
           <section v-else-if="!timeline.messages.length" class="chat-welcome">
             <div class="welcome-avatar" :class="{ 'welcome-group': scope.channel === 'group' }">
@@ -572,7 +574,7 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <div class="composer-status" role="status">
+          <div v-if="status || failedRun" class="composer-status" role="status">
             <span>{{ status }}</span>
             <IconButton v-if="failedRun" icon="refresh" label="重试" @click="retry" />
           </div>

@@ -36,24 +36,41 @@ class ReadCursor(storage.Base):
 
 def summaries():
     """Batch latest-message previews and assistant unread counts for this owner."""
-    from sqlalchemy import func
-    user=storage.scope.get()[0]
+    from sqlalchemy import case
+    from backend.app.memory import memory_autosave
+
+    user = storage.scope.get()[0]
+    Conversation = storage.Conversation
+    cid = Message.conversation_id
+    cutoff = func.coalesce(Conversation.data['display_cleared_at'].as_float(), 0)
+    unread = (Message.role == 'assistant') & (Message.created_at > func.coalesce(ReadCursor.message_time, 0))
+    # Read the preview and unread badge from one consistent, owner-scoped snapshot.
+    ranked = (
+        select(
+            cid, func.substr(Message.content, 1, 180).label('preview'), Message.speaker, Message.created_at,
+            func.row_number().over(partition_by=cid, order_by=(Message.created_at.desc(), Message.id.desc())).label('position'),
+            func.sum(case((unread, 1), else_=0)).over(partition_by=cid).label('unread'),
+            func.max(case((unread, Message.created_at))).over(partition_by=cid).label('incoming_at'),
+        )
+        .join(Conversation, Conversation.id == cid)
+        .outerjoin(ReadCursor, ReadCursor.conversation_id == cid)
+        .where(Conversation.user_id == user, Message.created_at > cutoff)
+        .subquery()
+    )
     with Session(storage.get_store().engine) as db:
-        ids=list(db.scalars(select(storage.Conversation.id).where(storage.Conversation.user_id==user)))
-        cutoff=func.coalesce(storage.Conversation.data['display_cleared_at'].as_float(),0)
-        ranked=select(Message.conversation_id,Message.content,Message.speaker,Message.created_at,
-            func.row_number().over(partition_by=Message.conversation_id,order_by=(Message.created_at.desc(),Message.id.desc())).label('position')).join(storage.Conversation,storage.Conversation.id==Message.conversation_id).where(Message.conversation_id.in_(ids),Message.created_at>cutoff).subquery()
-        result={row.conversation_id:{'preview':row.content[:180],'speaker':row.speaker,'updated_at':row.created_at,'unread':0}
-            for row in db.execute(select(ranked).where(ranked.c.position==1))}
-        counts=db.execute(select(Message.conversation_id,func.count(),func.max(Message.created_at)).join(storage.Conversation,storage.Conversation.id==Message.conversation_id).outerjoin(ReadCursor,ReadCursor.conversation_id==Message.conversation_id)
-            .where(Message.conversation_id.in_(ids),Message.created_at>cutoff,Message.role=='assistant',Message.created_at>func.coalesce(ReadCursor.message_time,0)).group_by(Message.conversation_id))
-        for identity,count,incoming_at in counts:
-            result[identity]['unread']=count
-            result[identity]['incoming_at']=incoming_at
-        from backend.app.memory import memory_autosave
+        result = {}
+        for row in db.execute(select(ranked).where(ranked.c.position == 1)):
+            activity = {'preview': row.preview, 'speaker': row.speaker, 'updated_at': row.created_at, 'unread': row.unread}
+            if row.unread:
+                activity['incoming_at'] = row.incoming_at
+            result[row.conversation_id] = activity
         for owner,conversation,pending in memory_autosave.all_pending():
-            if owner!=user or conversation not in ids:continue
-            data=storage.get_store().read(user,conversation)
+            if owner != user:
+                continue
+            row = db.get(storage.Conversation, conversation)
+            if not row or row.user_id != user:
+                continue
+            data = row.data
             cursor=db.get(ReadCursor,conversation)
             visible=[item for item in pending if item['created_at']>data.get('display_cleared_at',0)]
             if not visible:continue

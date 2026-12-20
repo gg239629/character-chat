@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, auth, bootstrap, json } from '../api';
+import type { Auth } from '../types';
 
 const route = useRoute();
 const router = useRouter();
@@ -21,7 +22,7 @@ async function submit() {
     return;
   }
   busy.value = true;
-  status.value = '正在处理…';
+  status.value = '';
   try {
     let endpoint = '';
     if (mode.value === 'login' && 'serviceWorker' in navigator) {
@@ -32,7 +33,7 @@ async function submit() {
         throw Error('旧通知未能关闭，请重试');
       }
     }
-    await api('/api/auth/' + mode.value, {
+    const result = await api<{ session?: Auth }>('/api/auth/' + mode.value, {
       method: 'POST',
       body: json({
         username: username.value,
@@ -50,7 +51,8 @@ async function submit() {
       localStorage.removeItem('companion-web-push');
       localStorage.setItem('chat-account-changed', String(Date.now()));
       const url = new URL(String(route.query.next || '/'), location.origin);
-      await bootstrap(true);
+      if (result.session) Object.assign(auth, result.session);
+      else await bootstrap(true);
       await router.replace(
         url.origin === location.origin && ['/', '/chat'].includes(url.pathname)
           ? url.pathname + url.search
@@ -132,8 +134,8 @@ async function submit() {
 
         <p role="status" class="feedback">{{ status }}</p>
 
-        <button class="primary wide" :disabled="busy">
-          {{ mode === 'login' ? '登录' : '创建账号' }}
+        <button class="primary wide" :disabled="busy" :aria-busy="busy">
+          {{ busy ? (mode === 'login' ? '登录中…' : '创建中…') : (mode === 'login' ? '登录' : '创建账号') }}
         </button>
 
         <p v-if="mode === 'login'" class="muted" style="margin: 14px 0 0; text-align: center">忘记密码？请联系管理员重置。</p>

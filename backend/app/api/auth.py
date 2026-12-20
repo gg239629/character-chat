@@ -66,13 +66,21 @@ class AccountIn(BaseModel):
     invite_code: str = Field(default='',max_length=256)
     endpoint: str = Field(default='',max_length=3000)
 
+def session_info(user, username):
+    import hashlib
+    return {
+        'enabled': accounts.enabled(), 'logged_in': bool(user), 'username': username,
+        'scope': hashlib.sha256(user.encode()).hexdigest()[:24] if user else '',
+        'registration_mode': accounts.registration_mode(),
+    }
+
+
 @router.get('/api/auth/status')
 def account_status(request: Request):
-    user=accounts.identify(request.cookies.get('chat_session','')) if accounts.enabled() else 'owner'
-    return JSONResponse({'enabled':accounts.enabled(),'logged_in':bool(user),
-        'username':accounts.account_name(user) if user and accounts.enabled() else '',
-        'scope':__import__('hashlib').sha256(user.encode()).hexdigest()[:24] if user else '',
-        'registration_mode':accounts.registration_mode()},headers={'Cache-Control':'no-store'})
+    user = accounts.identify(request.cookies.get('chat_session', '')) if accounts.enabled() else 'owner'
+    username = accounts.account_name(user) if user and accounts.enabled() else ''
+    return JSONResponse(session_info(user, username), headers={'Cache-Control': 'no-store'})
+
 
 @router.post('/api/auth/register')
 def register_account(body: AccountIn,request: Request):
@@ -89,9 +97,13 @@ def login_account(body: AccountIn,request: Request):
     if not accounts.enabled():raise HTTPException(404,'账号功能尚未启用')
     services.api().auth_rate_limit(request)
     if not accounts.allow_attempt('name:'+body.username.strip().lower(),10):raise HTTPException(429,'尝试次数过多，请一分钟后重试')
-    try:token=accounts.login(body.username,body.password,request.cookies.get('chat_session',''),body.endpoint)
+    try:
+        token, user, username = accounts.login_session(
+            body.username, body.password, request.cookies.get('chat_session', ''), body.endpoint,
+        )
     except ValueError as error:raise HTTPException(401,str(error))
-    response=JSONResponse({'ok':True})
+    response = JSONResponse({'ok': True, 'session': session_info(user, username)},
+                            headers={'Cache-Control': 'no-store'})
     response.set_cookie('chat_session',token,httponly=True,secure=request.url.scheme=='https',samesite='strict',max_age=7*86400)
     return response
 
