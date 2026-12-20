@@ -7,11 +7,15 @@
 ![相伴桌面端，最近会话、群聊与话题入口](docs/screenshots/home.png)
 
 <details>
-<summary>查看手机首页与群聊 · 截图中的消息为示例对话</summary>
+<summary>查看手机首页、群聊、日记与环境音 · 截图使用示例内容</summary>
 
 <p align="center">
   <img src="docs/screenshots/home-mobile.png" width="260" alt="相伴手机首页">
   <img src="docs/screenshots/group-mobile.png" width="260" alt="伙伴群聊">
+</p>
+<p align="center">
+  <img src="docs/screenshots/diary-mobile.png" width="260" alt="心情日记">
+  <img src="docs/screenshots/sound-mobile.png" width="260" alt="环境音与定时关闭">
 </p>
 
 </details>
@@ -23,6 +27,14 @@
 三位伙伴知道自己在屏幕的另一端。你可以只说说最近的感受，等想做点什么时，再请她们一起想个轻松的周末安排。她们能在聊天里陪你商量，现实中的决定和行动由你来做。
 
 想单独聊，就点开一位伙伴。你可以告诉她喜欢的称呼、纠正过时的计划，也可以暂停伙伴主动发来的消息。角色有各自的私聊记录，群聊调度只使用公开信息。语音和图片按需配置。
+
+### 聊天之外
+
+- **心情日记**　选一天，记下心情和一件小事。月历上的彩点标出写过的日子。
+- **我的收藏**　点消息时间旁的书签保存原话，按名字或关键词查找，也可以摘进今天的日记。
+- **环境音**　戴上耳机听细雨、潮声或晚风。聊天时可以继续播放，支持定时关闭。
+
+日记与收藏按账号单独保存，不参与角色记忆和回复生成。
 
 ## 本地启动
 

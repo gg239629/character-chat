@@ -1,5 +1,15 @@
 // Unified 24px outline SVG icon set. Zero external font or network dependency.
 export const icons = {
+  bookmark: ['M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z'],
+  journal: ['M4 3h10m5 9v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2','m9 15 1-4 9-9 3 3-9 9-4 1Z'],
+  headphones: ['M3 14v-2a9 9 0 0 1 18 0v2M3 13h4v8H5a2 2 0 0 1-2-2Zm18 0h-4v8h2a2 2 0 0 0 2-2Z'],
+  sun: ['M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1'],
+  moon: ['M19 16A9 9 0 0 1 8 4a9 9 0 1 0 11 12Z'],
+  rain: ['M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7H6ZM7 17l-1 3m6-3-1 4m6-4-1 3'],
+  wind: ['M3 8h10a3 3 0 1 0-3-3M2 12h17a2.5 2.5 0 1 0-2-4M4 16h10a3 3 0 1 1-3 3'],
+  water: ['M2 8q2.5-3 5 0t5 0 5 0 5 0M2 14q2.5-3 5 0t5 0 5 0 5 0M5 19h14'],
+  play: ['M7 4l13 8-13 8Z'],
+  pause: ['M8 5v14M16 5v14'],
   book: ['M5 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2', 'M4 19a2 2 0 0 1 2-2h13M9 3v7l2.5-2L14 10V3'],
   calendar: ['M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5'],
   heart: ['M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z'],

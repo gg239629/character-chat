@@ -36,6 +36,39 @@ class AccountFlowTests(unittest.TestCase):
     def login(self,name='alice',password='example-password-123'):
         return self.client.post('/api/auth/login',json={'username':name,'password':password})
 
+    def test_notebook_privacy_conflicts_and_quote_deduplication(self):
+        base = '/api/notebook'
+        days = base + '/days?month=2026-05'
+        day = base + '/days/2026-05-09'
+        quotes = base + '/quotes'
+        self.assertEqual(self.client.get(days).status_code, 401)
+        self.register()
+        self.login()
+        entry = {'version': 0, 'mood': '平静', 'text': '晚风'}
+        saved = self.client.put(day, json=entry).json()
+        self.assertEqual(saved['version'], 1)
+        self.assertEqual(self.client.put(day, json=entry).status_code, 409)
+        self.assertEqual(self.client.get(days).json()['2026-05-09'], saved)
+        self.assertEqual(self.client.get(base + '/days?month=2026-04').json(), {})
+        quote = {'message': 'm1', 'author': '沈青', 'text': '留点时间吹风'}
+        for _ in range(2):
+            self.assertEqual(self.client.post(quotes, json=quote).status_code, 200)
+        self.assertEqual(len(self.client.post(quotes + '/search', json={'query': '时间'}).json()['items']), 1)
+        self.assertEqual(self.client.get('/api/messages').json()['messages'], [])
+        self.register('bob')
+        self.login('bob')
+        self.assertEqual(self.client.get(days).json(), {})
+        self.assertEqual(self.client.post(quotes + '/search', json={}).json()['items'], [])
+        self.assertEqual(self.client.post(quotes + '/marks', json=['m1']).json(), [])
+        self.client.delete(quotes + '/m1')
+        self.assertEqual(self.client.delete(day + '?version=1').status_code, 409)
+        self.login()
+        self.assertEqual(len(self.client.post(quotes + '/search', json={}).json()['items']), 1)
+        self.assertEqual(self.client.post(quotes + '/marks', json=['m1']).json(), ['m1'])
+        self.assertEqual(self.client.delete(quotes + '/m1').status_code, 200)
+        self.assertEqual(self.client.delete(day + '?version=1').status_code, 200)
+        self.assertEqual(self.client.get(days).json(), {})
+
     def test_login_returns_current_public_session(self):
         self.register()
         response = self.login()

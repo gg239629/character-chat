@@ -18,6 +18,8 @@ Xiangban is a self-hosted multi-agent app for everyday emotional support. Its th
 
 Use a direct chat to share preferences or update a plan. Group goal mode helps the conversation converge on a decision. You can pause proactive contact separately from browser notifications. Voice, image generation and vector search are optional.
 
+Save a favorite line from a chat, search it by speaker or keyword, and add it to your mood journal. Both collections are private to your account and stay outside character memory. Rain, waves and wind play locally with a sleep timer.
+
 ## Local setup
 
 Install Git, Node.js 22 (with npm), and `uv`, and prepare an OpenAI-compatible text model endpoint, model name, and API key.

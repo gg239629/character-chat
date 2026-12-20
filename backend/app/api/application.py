@@ -139,10 +139,10 @@ async def bind_conversation(request: Request, call_next):
         return JSONResponse({"error": "Invalid chat channel"}, 400)
     if len(conversation) > 64:
         return JSONResponse({"error": "Invalid conversation"}, 400)
-    # The inbox and event subscription only use the authenticated account.
-    # Retain the normal ownership check for explicit conversation headers.
-    if (request.method == "GET" and request.url.path in ("/api/conversations", "/api/events")
-            and "X-Conversation-ID" not in request.headers and channel == "group"):
+    # Account-only data must not depend on a particular conversation or its scene.
+    overview = (request.method == "GET" and request.url.path in ("/api/conversations", "/api/events")
+                and "X-Conversation-ID" not in request.headers and channel == "group")
+    if request.url.path.startswith("/api/notebook/") or overview:
         token = storage.scope.set((user, conversation))
         try:
             return await call_next(request)
@@ -577,6 +577,8 @@ from backend.app.api.auth import router as auth_router
 app.include_router(auth_router)
 from backend.app.api.home import router as home_router
 app.include_router(home_router)
+from backend.app.api.notebook import router as notebook_router
+app.include_router(notebook_router)
 from backend.app.api.settings import router as settings_router
 app.include_router(settings_router)
 from backend.app.api.messages import router as messages_router

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from '../components/Icon.vue';
+import MomentTools from '../components/MomentTools.vue';
 import IconButton from '../components/IconButton.vue';
 import HomeSettings from '../components/HomeSettings.vue';
 import WorkbenchModules, { type WorkbenchSection } from '../components/WorkbenchModules.vue';
@@ -224,7 +225,8 @@ onUnmounted(() => {
         <img class="mobile-brand" :src="'/web/xiangban.svg'" alt="相伴" width="30" height="30" />
         <span>{{ sectionTitles[activeSection] }}</span>
       </div>
-      <div>
+      <div class="home-tools">
+        <MomentTools />
         <IconButton
           :icon="notifications ? 'bell' : 'bellOff'"
           :label="notifications ? '关闭通知' : '开启通知'"

@@ -1,0 +1,119 @@
+.moment-tools, .moment-tools button, .moment-head, .day-actions, .month-nav,
+.sound-panel label, .sleep-timer, .sound-landscape, .sound-list button, .saved-quotes form,
+.saved-quotes article > div { display: flex; align-items: center; }
+.moment-tools { gap: 4px; padding-right: 12px; margin-right: 4px; border-right: 1px solid var(--line); }
+.moment-tools button { gap: 7px; font-size: 13px; padding: 7px 10px; color: var(--text-secondary); justify-content: center; }
+.moment-tools button.playing { background: var(--accent-soft); color: var(--accent); }
+.moment-tools.compact { border: 0; gap: 6px; padding: 0; margin: 0; }
+.compact button span { display: none; }
+.compact button:nth-child(2) { display: none; }
+.message-meta .save-quote {
+  display: inline-flex; align-items: center; justify-content: center; padding: 2px;
+  background: transparent; min-height: 22px; width: 24px; margin: -3px 0;
+  color: var(--muted); border: none; opacity: .62;
+}
+.message-meta .save-quote:hover, .message-meta .save-quote.saved { opacity: 1; color: var(--accent); }
+.save-quote.saved svg { fill: currentColor; }
+
+body:has(.moments[open]) { overflow: hidden; }
+dialog.moments {
+  padding: 0; margin: auto; border: 0; border-radius: 20px; color: var(--text);
+  width: min(720px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); background: white;
+  box-shadow: 0 20px 80px #142e2733; overscroll-behavior: contain;
+}
+.moments:has(.sound-panel), .moments:has(.saved-quotes) { width: min(510px, calc(100vw - 28px)); }
+.moments::backdrop { background: #122d285c; }
+.moment-head { padding: 8px 16px 0 25px; gap: 24px; border-bottom: 1px solid var(--line); background: white; position: sticky; top: 0; z-index: 1; }
+.moment-head button { background: transparent; border: 0; color: var(--muted); padding: 0; }
+.moment-head button:not(.icon-button) { border-radius: 0; height: 52px; border-bottom: 2px solid transparent; }
+.moment-head button[aria-pressed=true] { font-weight: 600; color: var(--accent); border-color: var(--accent); }
+.moment-head .icon-button { margin-left: auto; }
+.moment-empty { padding: 46px 12px; margin: 0; text-align: center; color: var(--muted); font-size: 13px; }
+.moment-error { margin: 0; padding: 14px 24px; color: #9b3b2e; }
+.journal { display: grid; grid-template-columns: 45% 55%; }
+.month-view { padding: 20px 18px; background: var(--bg-canvas); }
+.month-nav { justify-content: space-between; }
+.month-nav .icon-button { border: 0; background: transparent; }
+.month-nav strong { font-size: 15px; font-weight: 600; }
+.days { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px 2px; }
+.days small { padding: 9px 0; text-align: center; color: var(--muted); }
+.days button { border-radius: 50%; border: 0; padding: 0; min-height: 0; aspect-ratio: 1; background: transparent; font-size: 13px; position: relative; }
+.days .recorded::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--tint, var(--accent)); position: absolute; bottom: 3px; left: calc(50% - 2.5px); }
+.days button[aria-pressed=true] { background: var(--accent); color: white; }
+.days button[aria-pressed=true]::after { background: white; }
+.month-view .today { margin: 12px auto 0; display: block; font-size: 12px; }
+.journal-editor { padding: 26px; display: flex; flex-direction: column; gap: 18px; }
+.journal-editor h2, .sound-landscape strong { margin: 0; font: 600 25px/1.35 "Songti SC", SimSun, serif; letter-spacing: .04em; }
+.moods { display: flex; gap: 6px; }
+.moments [data-mood="开心"] { --tint: #be7927; }
+.moments [data-mood="平静"] { --tint: #397a69; }
+.moments [data-mood="疲惫"] { --tint: #776598; }
+.moments [data-mood="烦躁"] { --tint: #aa5038; }
+.moments [data-mood="低落"] { --tint: #507798; }
+.moods button { flex: 1; padding: 9px 2px; display: grid; justify-items: center; gap: 5px; font-size: 12px; border-color: transparent; background: transparent; }
+.moods button svg { color: var(--tint); }
+.moods button[aria-pressed=true] { background: color-mix(in srgb,var(--tint) 10%, white); border-color: color-mix(in srgb,var(--tint) 35%, white); }
+.journal-editor textarea {
+  background: repeating-linear-gradient(transparent 0 30px, var(--line) 30px 31px);
+  padding: 0 2px; flex: 1; min-height: 155px; line-height: 31px; font-size: 15px; border: 0;
+  border-radius: 0; outline-offset: 3px; resize: none;
+}
+.day-actions { gap: 8px; }
+.day-actions .primary { margin-left: auto; }
+.day-actions small, .saved-quotes small { color: var(--muted); }
+.day-actions .icon-button { background: transparent; color: var(--muted); border: none; }
+.saved-quotes, .sound-panel { padding: 24px; }
+.saved-quotes { min-height: 260px; }
+.saved-quotes form { gap: 10px; }
+.saved-quotes input { flex: 1; min-width: 0; }
+.saved-quotes article { border-bottom: 1px solid var(--line); padding: 20px 0 8px; }
+.saved-quotes article:last-child { border: 0; }
+.saved-quotes article > div { justify-content: space-between; }
+.saved-quotes article p { margin: 10px 0; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.saved-quotes article button { font-size: 13px; }
+.saved-quotes article button:last-child { color: var(--muted); }
+.sound-landscape { min-height: 150px; position: relative; padding: 25px; border-radius: 14px; overflow: hidden; isolation: isolate; justify-content: space-between; color: #173f38; }
+.sound-landscape img { position: absolute; inset: 0; height: 100%; width: 100%; z-index: -2; object-fit: cover; object-position: 74% 55%; }
+.sound-landscape::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #e0eee6ed, transparent 85%); z-index: -1; }
+.scene-0 img { filter: saturate(.7) hue-rotate(16deg); }
+.scene-2 img { filter: sepia(.35) saturate(1.4); }
+.sound-landscape small { display: block; margin-top: 7px; }
+.sound-landscape button { padding: 0; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; }
+.sound-list { display: flex; gap: 8px; margin: 18px 0 24px; }
+.sound-list button { flex: 1; gap: 7px; padding: 12px 2px; justify-content: center; font-size: 13px; }
+.sound-panel label, .sleep-timer { flex-direction: row; font-size: 13px; gap: 12px; white-space: nowrap; color: var(--muted); }
+.sound-panel input[type=range] { accent-color: var(--accent); padding: 0; flex: 1; min-width: 0; }
+.sleep-timer { margin-top: 14px; gap: 6px; }
+.sleep-timer button { flex: 1; font-size: 13px; padding: 4px 2px; min-height: 34px; }
+.sound-panel button[aria-pressed=true] { color: white; border-color: var(--accent); background: var(--accent); }
+.sound-panel button[aria-pressed=false] { background: white; }
+.journal-loading { display: grid; place-items: center; min-height: 396px; }
+.journal-editor textarea:focus { outline: none; box-shadow: inset 0 -2px var(--accent-border); }
+.moods button[aria-pressed=true] { color: var(--text); font-weight: 600; border-color: var(--tint); }
+.moments .moment-head button:focus-visible { outline-offset: -3px; }
+@media (max-width: 740px) {
+  .home-tools, .chat-tools, .moment-tools, .moment-tools.compact { gap: 0; padding: 0; margin: 0; border: 0; }
+  .moment-tools button span { display: none; }
+  .home-tools .icon-button, .chat-tools .icon-button, .moment-tools button {
+    width: 38px; min-width: 38px; min-height: 40px; padding: 6px; height: 40px;
+  }
+  .chat-header, .workbench-header { gap: 3px; padding: 0 8px; }
+  .chat-title { font-size: 14px; min-width: 0; gap: 5px; }
+  .moment-head { padding: 3px 10px 0 16px; gap: 16px; font-size: 13px; }
+  .journal { grid-template-columns: 1fr; }
+  .journal-loading { min-height: min(554px, calc(100dvh - 110px)); }
+  .month-view { padding: 5px 14px 8px; }
+  .days { gap: 0; }
+  .days small { padding: 3px 0; }
+  .days button { height: 32px; width: 32px; margin: auto; }
+  .month-view .today { margin-top: 0; min-height: 32px; }
+  .journal-editor { padding: 15px 18px; gap: 10px; }
+  .journal-editor h2 { font-size: 20px; }
+  .journal-editor textarea { min-height: 93px; height: 93px; flex: none; font-size: 16px; }
+  .sound-list button { flex-direction: column; }
+  .saved-quotes, .sound-panel { padding: 16px; }
+}
+@media (max-width: 375px) {
+  .chat-title .companion-portraits, .header-title-group .mobile-brand { display: none; }
+  .home-tools .icon-button, .moment-tools button, .chat-tools .icon-button { width: 34px; min-width: 34px; }
+}

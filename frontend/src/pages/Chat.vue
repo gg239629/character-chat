@@ -2,6 +2,7 @@
 import { watch, ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from '../components/Icon.vue';
+import MomentTools from '../components/MomentTools.vue';
 import IconButton from '../components/IconButton.vue';
 import ImageComposer from '../components/ImageComposer.vue';
 import ImagePreview from '../components/ImagePreview.vue';
@@ -134,6 +135,50 @@ function body(message: Message) {
         .trim();
 }
 
+const savedQuotes = reactive(new Set<string>());
+const savingQuotes = reactive(new Set<string>());
+const quoteError = ref('');
+
+const removedQuotes = new Set<string>();
+
+function removedQuote(id: string) {
+  savedQuotes.delete(id);
+  removedQuotes.add(id);
+}
+
+async function loadMarks(messages: Message[]) {
+  const ids = messages.filter(m => !m.pending && !messageImage(m)).map(m => m.id);
+  if (!ids.length) return;
+  try {
+    const saved = await api<string[]>('/api/notebook/quotes/marks', { method: 'POST', body: json(ids) });
+    if (!stopped) saved.forEach(id => { if (!removedQuotes.has(id)) savedQuotes.add(id); });
+  } catch {
+    // Bookmarks are independent of timeline loading. Saving again is idempotent.
+  }
+}
+
+async function bookmark(message: Message) {
+  if (savingQuotes.has(message.id) || savedQuotes.has(message.id)) return;
+  const text = messageVoice(message) ? voiceTranscript(message) : body(message);
+  if (!text) return;
+  quoteError.value = '';
+  savingQuotes.add(message.id);
+  try {
+    await api('/api/notebook/quotes', {
+      method: 'POST', body: json({
+        message: message.id, text,
+        author: message.role === 'user' ? '我' : speaker(message),
+      }),
+    });
+    removedQuotes.delete(message.id);
+    savedQuotes.add(message.id);
+  } catch {
+    quoteError.value = '收藏失败，请稍后重试。';
+  } finally {
+    savingQuotes.delete(message.id);
+  }
+}
+
 async function markRead() {
   const latest = newest();
   if (!latest || document.hidden || !atBottom() || receiptPending || latest.id === lastRead) return;
@@ -165,6 +210,7 @@ async function poll(initial = false) {
     loading.value = false;
     if (!data.unchanged) {
       timeline.receive(data.messages, data.delta, epoch);
+      if (!data.delta) void loadMarks(data.messages);
       await nextTick();
       if (chat.value && stick) chat.value.scrollTop = chat.value.scrollHeight;
     }
@@ -469,7 +515,8 @@ onUnmounted(() => {
         <span class="chat-title-name">{{ profile.title }}</span>
       </div>
 
-      <div>
+      <div class="chat-tools">
+        <MomentTools compact @removed="removedQuote" />
         <IconButton
           icon="panel"
           :label="inspector ? '收起陪伴详情' : '展开陪伴详情'"
@@ -517,6 +564,12 @@ onUnmounted(() => {
                 <small v-if="message.role === 'assistant'" class="speaker-name">{{ speaker(message) }}</small>
                 <small v-else class="speaker-name">我</small>
                 <time class="msg-time mono">{{ message.pending ? '发送中…' : formatTime(message.created_at) }}</time>
+                <button v-if="!message.pending && !messageImage(message) && (messageVoice(message) || body(message))"
+                  class="save-quote" type="button" :aria-label="savedQuotes.has(message.id) ? '已收藏' : '收藏这句话'"
+                  :title="savedQuotes.has(message.id) ? '已收藏' : '收藏这句话'" :disabled="savingQuotes.has(message.id) || savedQuotes.has(message.id)"
+                  :class="{ saved: savedQuotes.has(message.id) }" @click="bookmark(message)">
+                  <Icon :name="savingQuotes.has(message.id) ? 'loader' : 'bookmark'" :size="14" />
+                </button>
               </div>
               <VoiceMessage
                 v-if="messageVoice(message)"
@@ -574,6 +627,7 @@ onUnmounted(() => {
             </button>
           </div>
 
+          <button v-if="quoteError" class="text-button" @click="quoteError = ''">{{ quoteError }}</button>
           <div v-if="status || failedRun" class="composer-status" role="status">
             <span>{{ status }}</span>
             <IconButton v-if="failedRun" icon="refresh" label="重试" @click="retry" />
