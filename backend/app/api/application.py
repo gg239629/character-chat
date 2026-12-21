@@ -3,6 +3,7 @@ Fixed chat style is in prompt/system.md; actor and channel rules live in actor_i
 Runtime identity, history, scene evidence and model settings are loaded from scoped storage.
 Start with: python -m uvicorn server:app --host 127.0.0.1 --port 8788
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -57,6 +58,7 @@ from backend.app.core.context import chat_world, scene_revision
 
 app = FastAPI(title="陪伴角色 · 网页版")
 
+
 @app.on_event("startup")
 def initialize_database():
     storage.initialize()
@@ -65,83 +67,120 @@ def initialize_database():
     peer_chat.migrate_legacy()
 
 
-@app.on_event('startup')
+@app.on_event("startup")
 async def start_maintenance():
-    if os.getenv('RUN_MAINTENANCE_WORKER','true').lower() not in ('true','1','yes'):
+    if os.getenv("RUN_MAINTENANCE_WORKER", "true").lower() not in ("true", "1", "yes"):
         return
-    worker=maintenance.Worker()
-    app.state.maintenance_worker=worker
+    worker = maintenance.Worker()
+    app.state.maintenance_worker = worker
     worker.start()
 
 
-@app.on_event('shutdown')
+@app.on_event("shutdown")
 async def stop_maintenance():
-    worker=getattr(app.state,'maintenance_worker',None)
+    worker = getattr(app.state, "maintenance_worker", None)
     if worker:
         await worker.stop()
-        app.state.maintenance_worker=None
+        app.state.maintenance_worker = None
     else:
         from backend.app.memory import memory_autosave
-        await asyncio.to_thread(memory_autosave.flush_due,force=True)
+
+        await asyncio.to_thread(memory_autosave.flush_due, force=True)
     from backend.app.infrastructure import model_usage
-    await asyncio.to_thread(model_usage.flush,force=True)
+
+    await asyncio.to_thread(model_usage.flush, force=True)
 
 
-@app.on_event('startup')
+@app.on_event("startup")
 async def start_role_scheduler():
-    if os.getenv('RUN_ROLE_SCHEDULER','true').lower() not in ('true','1','yes'):
+    if os.getenv("RUN_ROLE_SCHEDULER", "true").lower() not in ("true", "1", "yes"):
         return
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
-    scheduler=AsyncIOScheduler()
-    scheduler.add_job(role_actions.tick,'interval',seconds=60,max_instances=1,coalesce=True,
-        misfire_grace_time=30,id='role-actions')
-    scheduler.add_job(peer_chat.run_tick,'interval',seconds=5,max_instances=1,coalesce=True,
-        misfire_grace_time=10,id='peer-chat')
-    scheduler.add_job(chat_inbox.run,'interval',seconds=1,max_instances=1,coalesce=True,
-        misfire_grace_time=10,id='chat-inbox')
+
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(
+        role_actions.tick,
+        "interval",
+        seconds=60,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=30,
+        id="role-actions",
+    )
+    scheduler.add_job(
+        peer_chat.run_tick,
+        "interval",
+        seconds=5,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=10,
+        id="peer-chat",
+    )
+    scheduler.add_job(
+        chat_inbox.run,
+        "interval",
+        seconds=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=10,
+        id="chat-inbox",
+    )
     scheduler.start()
-    app.state.role_scheduler=scheduler
+    app.state.role_scheduler = scheduler
 
 
-@app.on_event('shutdown')
+@app.on_event("shutdown")
 async def stop_role_scheduler():
-    scheduler=getattr(app.state,'role_scheduler',None)
+    scheduler = getattr(app.state, "role_scheduler", None)
     if scheduler and scheduler.running:
         scheduler.shutdown(wait=False)
+
 
 @app.middleware("http")
 async def bind_conversation(request: Request, call_next):
     # Future authentication must set request.state.user_id after verification.
     # Never trust a user ID supplied by the browser.
-    if request.method not in ('GET','HEAD','OPTIONS') and request.url.path.startswith('/api/') and request.url.path!='/api/jobs/tick':
-        origin=request.headers.get('origin')
-        expected=os.getenv('PUBLIC_ORIGIN','').rstrip('/') or str(request.base_url).rstrip('/')
-        if request.headers.get('sec-fetch-site')=='cross-site' or (origin and origin.rstrip('/')!=expected):
-            return JSONResponse({'error':'请求来源无效，请从网站页面操作'},403)
+    if (
+        request.method not in ("GET", "HEAD", "OPTIONS")
+        and request.url.path.startswith("/api/")
+        and request.url.path != "/api/jobs/tick"
+    ):
+        origin = request.headers.get("origin")
+        expected = os.getenv("PUBLIC_ORIGIN", "").rstrip("/") or str(request.base_url).rstrip("/")
+        if request.headers.get("sec-fetch-site") == "cross-site" or (
+            origin and origin.rstrip("/") != expected
+        ):
+            return JSONResponse({"error": "请求来源无效，请从网站页面操作"}, 403)
     if not request.url.path.startswith("/api/"):
         return await call_next(request)
-    if request.url.path=='/api/jobs/tick':
+    if request.url.path == "/api/jobs/tick":
         return await call_next(request)
-    if request.url.path.startswith('/api/auth/'):
+    if request.url.path.startswith("/api/auth/"):
         return await call_next(request)
     if accounts.enabled():
-        identity=await asyncio.to_thread(accounts.identify,request.cookies.get('chat_session',''))
-        if not identity:return JSONResponse({'error':'请先登录'},401)
-        supplied=request.headers.get('X-Session-Scope')
-        if supplied and supplied!=__import__('hashlib').sha256(identity.encode()).hexdigest()[:24]:
-            return JSONResponse({'error':'账号已切换，请重新打开页面','code':'account_changed'},409)
-        request.state.user_id=identity
+        identity = await asyncio.to_thread(accounts.identify, request.cookies.get("chat_session", ""))
+        if not identity:
+            return JSONResponse({"error": "请先登录"}, 401)
+        supplied = request.headers.get("X-Session-Scope")
+        if supplied and supplied != __import__("hashlib").sha256(identity.encode()).hexdigest()[:24]:
+            return JSONResponse({"error": "账号已切换，请重新打开页面", "code": "account_changed"}, 409)
+        request.state.user_id = identity
     user = getattr(request.state, "user_id", "owner")
     conversation = request.headers.get("X-Conversation-ID", "default")
-    if accounts.enabled() and conversation=='default':conversation=accounts.root_id(user)
+    if accounts.enabled() and conversation == "default":
+        conversation = accounts.root_id(user)
     channel = request.headers.get("X-Chat-Channel", "group")
     if channel not in ("group", "wan", "yan", "liu"):
         return JSONResponse({"error": "Invalid chat channel"}, 400)
     if len(conversation) > 64:
         return JSONResponse({"error": "Invalid conversation"}, 400)
     # Account-only data must not depend on a particular conversation or its scene.
-    overview = (request.method == "GET" and request.url.path in ("/api/conversations", "/api/events")
-                and "X-Conversation-ID" not in request.headers and channel == "group")
+    overview = (
+        request.method == "GET"
+        and request.url.path in ("/api/conversations", "/api/events")
+        and "X-Conversation-ID" not in request.headers
+        and channel == "group"
+    )
     if request.url.path.startswith("/api/notebook/") or overview:
         token = storage.scope.set((user, conversation))
         try:
@@ -150,26 +189,47 @@ async def bind_conversation(request: Request, call_next):
             storage.scope.reset(token)
     try:
         snapshot = await asyncio.to_thread(storage.load_request_data, user, conversation)
-        if snapshot['data'].get('world_id'):
-            return JSONResponse({'error':'Conversation unavailable'},404)
+        if snapshot["data"].get("world_id"):
+            return JSONResponse({"error": "Conversation unavailable"}, 404)
         from backend.app.world import realtime_world
-        snapshot['data']=await asyncio.to_thread(realtime_world.sync,user,conversation,snapshot['data'])
+
+        snapshot["data"] = await asyncio.to_thread(
+            realtime_world.sync, user, conversation, snapshot["data"]
+        )
         world = snapshot
         if channel != "group" and request.url.path != "/api/conversations":
             import hashlib
+
             child = hashlib.sha256((conversation + ":private:" + channel).encode()).hexdigest()[:48]
             try:
                 snapshot = await asyncio.to_thread(storage.load_request_data, user, child)
             except PermissionError:
-                await asyncio.to_thread(storage.get_store().ensure, user, child,
-                                        {"world_id": conversation, "channel": channel, "title": PRIVATE_NAMES[channel], "scene_state": {}, "recent_log": []})
+                await asyncio.to_thread(
+                    storage.get_store().ensure,
+                    user,
+                    child,
+                    {
+                        "world_id": conversation,
+                        "channel": channel,
+                        "title": PRIVATE_NAMES[channel],
+                        "scene_state": {},
+                        "recent_log": [],
+                    },
+                )
                 snapshot = await asyncio.to_thread(storage.load_request_data, user, child)
             conversation = child
     except PermissionError:
         return JSONResponse({"error": "Conversation unavailable"}, 404)
     token = storage.scope.set((user, conversation))
     snapshot_token = storage.request_snapshot.set(snapshot)
-    world_token = chat_world.set({"channel": channel, "id": world["scope"][1], "data": world["data"], "read_only": request.method == "GET"})
+    world_token = chat_world.set(
+        {
+            "channel": channel,
+            "id": world["scope"][1],
+            "data": world["data"],
+            "read_only": request.method == "GET",
+        }
+    )
     try:
         return await call_next(request)
     finally:
@@ -177,149 +237,70 @@ async def bind_conversation(request: Request, call_next):
         chat_world.reset(world_token)
         storage.scope.reset(token)
 
-from backend.app.api.messages import list_conversations
 
-
-from backend.app.api.auth import AccountIn
-
-
-from backend.app.api.auth import account_status
-
-
-from backend.app.api.auth import register_account
-
-
-from backend.app.api.auth import login_account
-
-
-from backend.app.api.auth import auth_rate_limit
-
-
-from backend.app.api.auth import LogoutIn
-
-
-from backend.app.api.auth import PasswordIn
-
-
-from backend.app.api.auth import change_account_password
-
-
-from backend.app.api.auth import logout_account
-
-
-from backend.app.api.home import HomeSettingsIn
-
-
-from backend.app.api.home import home_settings
-
-
-from backend.app.api.home import background_health
-
-
-from backend.app.api.home import retry_background_task
-
-
-from backend.app.api.home import update_home_settings
-
-
-from backend.app.api.home import ResetStoryIn
-
-
-from backend.app.api.home import reset_from_home
-
-
-from backend.app.api.messages import ReadIn
-
-
-from backend.app.api.messages import read_messages
-
-
-from backend.app.api.messages import list_role_actions
-
-
-from backend.app.api.messages import cancel_role_action
-
-
-from backend.app.api.messages import check_role_intentions
-
-
-from backend.app.api.messages import external_role_tick
-
-
-from backend.app.api.messages import push_config
-
-
-from backend.app.api.messages import push_subscribe
-
-
-from backend.app.api.messages import push_unsubscribe
-
-from backend.app.api.messages import export_memory
-
-
-from backend.app.api.messages import ConversationProfileIn
-
-
-from backend.app.api.messages import conversation_profile
-
-
-from backend.app.api.messages import update_conversation_profile
-
+from backend.app.api.messages import (
+    list_conversations,
+    ReadIn,
+    read_messages,
+    list_role_actions,
+    cancel_role_action,
+    check_role_intentions,
+    external_role_tick,
+    push_config,
+    push_subscribe,
+    push_unsubscribe,
+    export_memory,
+    ConversationProfileIn,
+    conversation_profile,
+    update_conversation_profile,
+)
+from backend.app.api.auth import (
+    AccountIn,
+    account_status,
+    register_account,
+    login_account,
+    auth_rate_limit,
+    LogoutIn,
+    PasswordIn,
+    change_account_password,
+    logout_account,
+)
+from backend.app.api.home import (
+    HomeSettingsIn,
+    home_settings,
+    background_health,
+    retry_background_task,
+    update_home_settings,
+    ResetStoryIn,
+    reset_from_home,
+)
 
 # ---------------------------------------------------------------- 配置 & 素材
 
-from backend.app.characters.engine import _load_env_file
-
-
-from backend.app.characters.engine import load_config
-
-
-from backend.app.characters.engine import write_memory_pack
-
-
-
+from backend.app.characters.engine import (
+    _load_env_file,
+    load_config,
+    write_memory_pack,
+    _cached_prompt,
+    read_text,
+    personal_memory,
+    character_profile,
+    build_prompt_parts,
+    build_system_prompt,
+    build_fewshot,
+)
 from functools import lru_cache
-
-
-from backend.app.characters.engine import _cached_prompt
-
-
-from backend.app.characters.engine import read_text
-
-
-from backend.app.characters.engine import personal_memory
-
-
-from backend.app.characters.engine import character_profile
-
-
-from backend.app.characters.engine import build_prompt_parts
-
-
-from backend.app.characters.engine import build_system_prompt
-
-
-from backend.app.characters.engine import build_fewshot
-
 
 # ---------------------------------------------------------------- 接口
 
 from backend.app.core.schemas import ChatIn
-
-
-from backend.app.api.messages import get_messages
-
-
-from backend.app.api.messages import clear_message_display
-
-
-from backend.app.api.messages import import_messages
+from backend.app.api.messages import get_messages, clear_message_display, import_messages
 
 
 @app.get("/api/info")
 def info(details: bool = True):
     cfg = load_config()
-    system = build_system_prompt() if details else ''
+    system = build_system_prompt() if details else ""
     return {
         "model": cfg.get("model") or "(未配置)",
         "base_url": cfg.get("base_url") or "(未配置)",
@@ -332,97 +313,44 @@ def info(details: bool = True):
     }
 
 
-@app.get('/api/scene')
+@app.get("/api/scene")
 def current_scene_status():
-    return {'scene_state':displayed_scene()}
+    return {"scene_state": displayed_scene()}
 
 
-from backend.app.characters.engine import shared_world_data
-
-
-from backend.app.characters.engine import displayed_scene
-
-
-from backend.app.characters.engine import model_scene
-
-
-from backend.app.characters.engine import role_avatars
-
-
-from backend.app.api.settings import SettingsIn
-
-
-from backend.app.characters.engine import mask_key
-
-
-from backend.app.api.settings import HomeModelIn
-
-
-from backend.app.api.settings import home_model_draft
-
-
-from backend.app.api.settings import home_model
-
-
-from backend.app.api.settings import save_home_model
-
-
-from backend.app.api.settings import test_home_model
-
-
-from backend.app.api.settings import usage_report
-
-
-from backend.app.characters.engine import story_root_id
-
-
-from backend.app.characters.engine import read_story_flag
-
-
-from backend.app.characters.engine import write_story_flag
-
-
-from backend.app.api.settings import get_settings
-
-
-from backend.app.api.settings import set_settings
-
-
-from backend.app.api.settings import test_model
-
-
-from backend.app.characters.engine import friendly_error
-
-
-from backend.app.characters.engine import make_client
-
-
-from backend.app.characters.engine import make_kwargs
-
-
-from backend.app.characters.engine import check_cfg
-
-
-
-from backend.app.characters.engine import sse
-
-
-from backend.app.characters.engine import recent_phrases
-
-
-from backend.app.characters.engine import actor_payload
-
-
-from backend.app.api.messages import accept_message
-
-
-from backend.app.api.messages import accepted_message_state
-
-
-from backend.app.api.messages import retry_accepted_message
-
+from backend.app.characters.engine import (
+    shared_world_data,
+    displayed_scene,
+    model_scene,
+    role_avatars,
+    mask_key,
+    story_root_id,
+    read_story_flag,
+    write_story_flag,
+    friendly_error,
+    make_client,
+    make_kwargs,
+    check_cfg,
+    sse,
+    recent_phrases,
+    actor_payload,
+)
+from backend.app.api.settings import (
+    SettingsIn,
+    HomeModelIn,
+    home_model_draft,
+    home_model,
+    save_home_model,
+    test_home_model,
+    usage_report,
+    get_settings,
+    set_settings,
+    test_model,
+)
+from backend.app.api.messages import accept_message, accepted_message_state, retry_accepted_message
 
 from backend.app.characters.engine import chat_stream
+
 app.post("/api/stream")(chat_stream)
 
 
@@ -431,7 +359,6 @@ from backend.app.characters.engine import SCENE_SYSTEM
 
 
 from backend.app.characters.engine import update_scene_state
-
 
 
 DESCRIBE_SYSTEM = """根据最近的对话，给用户写三条可直接发送的日常聊天消息。
@@ -447,14 +374,14 @@ from backend.app.characters.engine import scene_brief
 @app.post("/api/describe")
 async def describe(body: ChatIn):
     """为当前聊天提供三条候选回复。"""
-    cfg = model_usage.config('suggestion',{})
+    cfg = model_usage.config("suggestion", {})
     problem = check_cfg(cfg)
     if problem:
         return JSONResponse({"error": problem}, 400)
 
     transcript = []
     for m in body.messages[-8:]:
-        content = (m.get('content') or '').strip()
+        content = (m.get("content") or "").strip()
         # Label the user's own lines as 我 so the model keeps one fixed point of view.
         transcript.append(content if m.get("role") != "user" else f"我：{content}")
     scene = "\n".join(transcript)
@@ -462,28 +389,31 @@ async def describe(body: ChatIn):
     brief = scene_brief()
     if brief:
         context = (
-            f"【当前场景（可能已过时，以对话为准）】\n{brief}\n\n"
-            f"【最近的对话（最新，优先）】\n{scene}"
+            f"【当前场景（可能已过时，以对话为准）】\n{brief}\n\n【最近的对话（最新，优先）】\n{scene}"
         )
     else:
         context = f"【最近的对话】\n{scene}"
 
-    channel = (chat_world.get() or {}).get('channel', 'group')
+    channel = (chat_world.get() or {}).get("channel", "group")
     roles = [channel] if channel in PRIVATE_NAMES else list(PRIVATE_NAMES)
-    cast = '、'.join(f"{PRIVATE_NAMES[role]}（{PUBLIC_PROFILES[role]}）" for role in roles)
+    cast = "、".join(f"{PRIVATE_NAMES[role]}（{PUBLIC_PROFILES[role]}）" for role in roles)
     task = "给我三条不同方向的回复建议"
     payload = [
         {"role": "system", "content": DESCRIBE_SYSTEM},
-        {"role": "user", "content": f"{context}\n\n【在场角色】{cast}\n\n【任务】{task}，只输出 JSON 数组。"},
+        {
+            "role": "user",
+            "content": f"{context}\n\n【在场角色】{cast}\n\n【任务】{task}，只输出 JSON 数组。",
+        },
     ]
 
     client = make_client(cfg)
     raw = ""
     last_exc: Exception | None = None
-    for _ in range(2):   # 连接抖一下就重试
+    for _ in range(2):  # 连接抖一下就重试
         try:
-            resp = await model_usage.complete(client,cfg,payload,'suggestion',
-                temperature=0.9,max_tokens=700)
+            resp = await model_usage.complete(
+                client, cfg, payload, "suggestion", temperature=0.9, max_tokens=700
+            )
             raw = (resp.choices[0].message.content or "").strip()
             last_exc = None
             break
@@ -508,13 +438,14 @@ async def describe(body: ChatIn):
                 options.append(line)
 
     # A candidate must be the user's own line; drop any that writes a character's speech.
-    as_role = re.compile(rf'(?:{NAME_PATTERN})\s*[：:]')
+    as_role = re.compile(rf"(?:{NAME_PATTERN})\s*[：:]")
     options = [option for option in options if not as_role.search(option)]
 
     return {"options": options[:3]}
 
 
 from backend.app.characters.engine import chat
+
 app.post("/api/chat")(chat)
 
 
@@ -525,15 +456,19 @@ from backend.app.api.messages import save_memory
 
 STATIC = ROOT / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-web_files = StaticFiles(directory=STATIC/'web', check_dir=False)
-app.mount('/web', GZipMiddleware(web_files, minimum_size=1024, compresslevel=5), name='web')
+web_files = StaticFiles(directory=STATIC / "web", check_dir=False)
+app.mount("/web", GZipMiddleware(web_files, minimum_size=1024, compresslevel=5), name="web")
 
 
 def frontend_page():
-    entry=STATIC/'web'/'index.html'
+    entry = STATIC / "web" / "index.html"
     if not entry.is_file():
-        return JSONResponse({'error':'前端尚未构建，请在 frontend 目录运行 npm ci 和 npm run build'},503,headers={'Cache-Control':'no-store'})
-    return FileResponse(entry,headers={'Cache-Control':'no-store'})
+        return JSONResponse(
+            {"error": "前端尚未构建，请在 frontend 目录运行 npm ci 和 npm run build"},
+            503,
+            headers={"Cache-Control": "no-store"},
+        )
+    return FileResponse(entry, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/")
@@ -541,9 +476,13 @@ def home():
     return frontend_page()
 
 
-@app.get('/sw.js')
+@app.get("/sw.js")
 def service_worker():
-    return FileResponse(STATIC/'sw.js',media_type='application/javascript',headers={'Service-Worker-Allowed':'/','Cache-Control':'no-cache'})
+    return FileResponse(
+        STATIC / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/chat")
@@ -551,52 +490,73 @@ def index():
     return frontend_page()
 
 
-@app.get('/login')
+@app.get("/login")
 def login_page():
     return frontend_page()
+
 
 # Bind adapters after all application functions exist.
 import sys
 from backend.app.core import services as application_services
+
 application_services.bind(sys.modules[__name__])
 
 from backend.app.api.mcp_keys import router as mcp_keys_router
 from backend.app.mcp.server import host as mcp_host
+
 app.include_router(mcp_keys_router)
 from backend.app.api.images import router as images_router
+
 app.include_router(images_router)
-app.mount('/mcp',mcp_host)
+app.mount("/mcp", mcp_host)
 
-@app.on_event('startup')
-async def start_mcp():await mcp_host.start()
 
-@app.on_event('shutdown')
-async def stop_mcp():await mcp_host.stop()
+@app.on_event("startup")
+async def start_mcp():
+    await mcp_host.start()
+
+
+@app.on_event("shutdown")
+async def stop_mcp():
+    await mcp_host.stop()
+
 
 from backend.app.api.auth import router as auth_router
+
 app.include_router(auth_router)
 from backend.app.api.home import router as home_router
+
 app.include_router(home_router)
 from backend.app.api.notebook import router as notebook_router
+
 app.include_router(notebook_router)
 from backend.app.api.settings import router as settings_router
+
 app.include_router(settings_router)
 from backend.app.api.messages import router as messages_router
+
 app.include_router(messages_router)
 
 from backend.app.infrastructure import events as event_bus
+
 event_bus.install()
 from backend.app.api.events import router as events_router
+
 app.include_router(events_router)
 
-@app.on_event('shutdown')
+
+@app.on_event("shutdown")
 async def close_graph_resources():
     from backend.app.memory.retrieval import wait_pending
+
     await asyncio.to_thread(wait_pending)
-    await asyncio.to_thread(model_usage.flush,force=True)
+    await asyncio.to_thread(model_usage.flush, force=True)
     from backend.app.runtime.graph import close_resources
+
     await asyncio.to_thread(close_resources)
 
+
 def wake_maintenance():
-    worker=getattr(app.state,'maintenance_worker',None)
-    if worker:worker.wake.set()
+    worker = getattr(app.state, "maintenance_worker", None)
+    if worker:
+        worker.wake.set()

@@ -39,7 +39,7 @@
 
 群聊模型配置用于调度、场景维护和后台历史归档。角色发言、主动决策和角色私下交流继续使用各自私聊模型。回复时的窗口压缩使用该角色的模型，并以 context_summary 单独统计。
 
-旧的 AUX_MODEL、AUX_BASE_URL、AUX_API_KEY 不再参与路由。具体规则见 CORE_OPTIMIZATION.md。
+旧的 AUX_MODEL、AUX_BASE_URL、AUX_API_KEY 不再参与路由。具体规则见 MESSAGE_LIFECYCLE.md。
 
 ## 验证
 
@@ -48,7 +48,7 @@
 真实模型测试均使用临时数据库：`tests/live_efficiency_check.py`、`tests/live_group_discussion_check.py`、`tests/live_fresh_start_check.py`、`tests/live_autonomy_check.py`。
 
 
-输入建议（suggestion）使用当前故事中小婉私聊配置的模型、接口与密钥。
+输入建议（suggestion）使用当前故事中林晚私聊配置的模型、接口与密钥。
 
 
 ## 回复上下文预算

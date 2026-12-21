@@ -1,6 +1,6 @@
 # Xiangban · Online companionship
 
-[简体中文](README.md) · [Local setup](#local-setup) · [Architecture](#architecture) · [Experiments](#experiments)
+[简体中文](README.md) · [Local setup](#local-setup) · [Architecture](#architecture) · [Experiments](#experiments) · [Security (中文)](SECURITY.md)
 
 Xiangban is a self-hosted multi-agent app for everyday emotional support. Its three virtual companions know they are chatting with you online. They can listen and help you plan a day out without pretending to meet you in person. Lin Wan notices the little things, Qiao Yi loves a good joke, and Shen Qing is candid and dryly funny. Chat privately or join them at the Window Table, where each companion can chime in or sit out.
 

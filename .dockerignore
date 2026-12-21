@@ -22,3 +22,28 @@ replay_pid*.log
 # Keep local profile backups out of the build context
 memory/*.bak*
 prompt/*.bak*
+
+# Private configuration, exports, and diagnostic artifacts
+config/
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.bundle
+*.bak
+*.log
+*.sql
+*.dump
+memory/*.json
+memory/*.jsonl
+.ruff_cache/
+.pytest_cache/
+frontend/playwright-report/
+frontend/test-results/
+docs/
+tests/
+.github/
+*.zip

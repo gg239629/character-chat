@@ -1,6 +1,6 @@
 # 相伴 · 线上心灵陪伴
 
-[本地启动](#本地启动) · [使用手册](docs/guides/COMPANION_GUIDE.md) · [核心架构](#核心架构) · [实验记录](#实验记录) · [English](README.en.md)
+[本地启动](#本地启动) · [使用手册](docs/guides/COMPANION_GUIDE.md) · [核心架构](#核心架构) · [实验记录](#实验记录) · [安全与隐私](SECURITY.md) · [English](README.en.md)
 
 相伴是一款可自托管的多 Agent 线上陪伴应用。林晚心细，有点护短。乔一爱接梗，沈青话少，有自己的主意。你可以单独聊，也可以在群聊「靠窗那桌」分享一天里的小事。
 
@@ -100,6 +100,7 @@ flowchart LR
 | 角色可以回忆哪些信息？ | [角色记忆](backend/app/memory/role_memory.py)按账号、空间、会话和角色限定候选，再做[关键词与向量检索](backend/app/memory/retrieval.py)。 | [私聊隔离](tests/test_role_memory.py) |
 | 长对话如何控制输入成本？ | [上下文装配](backend/app/memory/prompt_history.py)将稳定档案、冻结摘要、对话历史和本轮证据分开，按预算保留完整轮次。 | [上下文预算](tests/test_context_budget.py) |
 | 重试时怎样避免重复投递？ | [收件任务](backend/app/conversations/chat_inbox.py)将消息和任务一起持久化，结合租约、稳定标识与回执处理重试。[执行图](backend/app/runtime/graph.py)只保存标识与状态。 | [投递与租约](tests/test_delivery_reliability.py) |
+| 手账如何与角色记忆分开？ | [手账接口](backend/app/api/notebook.py)按当前账号读写日记与收藏，使用[独立数据表](migrations/versions/0008_notebook.py)。 | [手账与收藏交互](frontend/e2e/notebook.spec.ts) |
 
 ## 实验记录
 
@@ -110,7 +111,7 @@ flowchart LR
 
 ## 开发与部署
 
-- [测试与本地开发](docs/guides/DEVELOPMENT.md) · [架构说明](docs/design/ARCHITECTURE.md) · [体验评测](docs/guides/EXPERIENCE_EVALUATION.md)
+- [测试与本地开发](docs/guides/DEVELOPMENT.md) · [一条消息的生命周期](docs/design/MESSAGE_LIFECYCLE.md) · [架构说明](docs/design/ARCHITECTURE.md) · [体验评测](docs/guides/EXPERIENCE_EVALUATION.md)
 - [账号与邀请](docs/guides/ACCOUNTS.md) · [数据库迁移](docs/guides/DATABASE.md) · [MCP 接入](docs/guides/MCP.md) · [全部文档](docs/README.md)
 
 部署可使用 [Dockerfile](Dockerfile) 或 [Render Blueprint](render.yaml)。服务启动时执行数据库迁移，健康检查路径为 `/healthz`。

@@ -1,6 +1,6 @@
 # Multi-Agent 陪伴系统架构与运行方式
 
-面向 Personal Agent 和 AI 陪伴交互，Web 端提供独立私聊、多人群聊、角色个性化、长期记忆管理、主动关怀与人工体验评测。产品使用见 [陪伴手册](../guides/COMPANION_GUIDE.md)，人工评测见 [体验评测手册](../guides/EXPERIENCE_EVALUATION.md)。
+相伴提供一对一私聊、群聊、长期记忆、主动关怀和个人手账。日记与收藏由独立的账号接口管理，内容不参与角色上下文装配。交互说明见[使用手册](../guides/COMPANION_GUIDE.md)，人工评测方法见[体验评测手册](../guides/EXPERIENCE_EVALUATION.md)。
 
 ## 模块边界
 
@@ -94,7 +94,6 @@ Windows 默认使用 Edge 运行浏览器测试。若本机 Edge 无法启动，
 
 浏览器测试使用独立测试数据库和假模型，不访问生产聊天。真实模型验证脚本 `tests/live_platform_check.py` 使用本机有效配置，但在隔离数据库中执行、中性测试人设，不修改真实聊天。
 
-Deep Agents 和技能执行未加入日常聊天链路；以后需要多步骤调查、工具执行或长期任务时，可在运行时增加独立任务图。当前优先保持消息一致性和可控的模型消耗。
 
 
 ## 运行效率更新
